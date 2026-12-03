@@ -95,6 +95,7 @@ public final class MainActivity extends ComponentActivity {
         });
         dataMatrixLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
             if(result.getResultCode()==RESULT_OK && result.getData()!=null){
+                String smartModel=result.getData().getStringExtra(ScannerActivity.EXTRA_MODEL);if(smartModel!=null&&!smartModel.trim().isEmpty()){js("window.onModelScanned("+JSONObject.quote(smartModel)+");");return;}
                 String payload=result.getData().getStringExtra("data_matrix_payload");
                 if(payload!=null && !payload.trim().isEmpty()){
                     nextScanBatch=false;
@@ -250,6 +251,8 @@ public final class MainActivity extends ComponentActivity {
         ui.addJavascriptInterface(new UiBridge(), "SetecApp"); // ONLY loaded in local trusted ui.html
         root.addView(ui, new FrameLayout.LayoutParams(-1, -1));
         ui.loadUrl("file:///android_asset/ui.html");
+        if("smart_scan".equals(getIntent().getAction()))handler.postDelayed(this::launchSmartScan,500);
+        if("widget_search".equals(getIntent().getAction()))handler.postDelayed(()->js("switchTab('search');"),1200);
         merchant.loadUrl(HOME);
     }
 
@@ -291,6 +294,7 @@ public final class MainActivity extends ComponentActivity {
         @JavascriptInterface public void openPcConfigurator() {
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, PcConfiguratorActivity.class)));
         }
+        @JavascriptInterface public void smartScan() { runOnUiThread(MainActivity.this::launchSmartScan); }
         @JavascriptInterface public void scanModel(boolean batch) {
             runOnUiThread(()->{
                 nextScanModelBatch=batch;
@@ -474,6 +478,7 @@ public final class MainActivity extends ComponentActivity {
             });
         }
     }
+    private void launchSmartScan(){nextScanBatchBarcode=false;dataMatrixLauncher.launch(new Intent(this,DataMatrixScannerActivity.class).putExtra("smart_scan",true));}
     private void startScanner() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             scannerLauncher.launch(new Intent(this, ScannerActivity.class));
