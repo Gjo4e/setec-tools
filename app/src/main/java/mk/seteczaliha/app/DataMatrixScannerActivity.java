@@ -44,6 +44,9 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
     private final AtomicBoolean busy=new AtomicBoolean(false);
     private final BarcodeScanner scanner=BarcodeScanning.getClient(
         new BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_DATA_MATRIX, Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E, Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39, Barcode.FORMAT_ITF).build());
+    private boolean smart;
+    private String previousText="";
+    private final com.google.mlkit.vision.text.TextRecognizer ocr=com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS);
     private ProcessCameraProvider provider;
     private PreviewView preview;
     private TextView status;
@@ -58,7 +61,7 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
     private ActivityResultLauncher<String> permission;
 
     @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
+        super.onCreate(state);smart=getIntent().getBooleanExtra("smart_scan",false);
         getWindow().setStatusBarColor(Color.BLACK);
         // In the List tab scanning must start only after the user taps Scan.
         automatic=!getIntent().getBooleanExtra("batch_manual_default",false);
@@ -176,7 +179,30 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
                             }
                         }
                     }).addOnFailureListener(e->status.setText("Неуспешно читање. Приближи го кодот."))
-                    .addOnCompleteListener(t->{if(!automatic)captureRequested=false;busy.set(false);proxy.close();});
+                    .addOnCompleteListener(t->{
+                        if(smart&&!finished){
+                            ocr.process(InputImage.fromBitmap(upright,0)).addOnSuccessListener(result->{
+                                if(finished)return;
+                                java.util.List<SmartModelSelector.Line> lines=new java.util.ArrayList<>();
+                                String sku="";
+                                for(com.google.mlkit.vision.text.Text.TextBlock block:result.getTextBlocks())for(com.google.mlkit.vision.text.Text.Line line:block.getLines()){
+                                    String value=line.getText().trim();
+                                    java.util.regex.Matcher match=java.util.regex.Pattern.compile("(?i)(?:SKU|шифра|код)\\s*[:#-]?\\s*([0-9]{5})\\b").matcher(value);
+                                    if(match.find())sku=match.group(1);
+                                    Rect rect=line.getBoundingBox();
+                                    lines.add(new SmartModelSelector.Line(value,rect==null?0:rect.top,rect==null?0:rect.height()));
+                                }
+                                java.util.List<ModelNameParser.Candidate> models=SmartModelSelector.rank(lines);
+                                String candidate=!sku.isEmpty()?sku:models.isEmpty()?"":models.get(0).model;
+                                if(!candidate.isEmpty()&&candidate.equals(previousText)){
+                                    finished=true;
+                                    Intent data=new Intent().putExtra(!sku.isEmpty()?ScannerActivity.EXTRA_SKU:ScannerActivity.EXTRA_MODEL,candidate);
+                                    setResult(Activity.RESULT_OK,data);finish();
+                                }
+                                previousText=candidate;
+                            }).addOnCompleteListener(done->{if(!automatic)captureRequested=false;busy.set(false);proxy.close();});
+                        }else{if(!automatic)captureRequested=false;busy.set(false);proxy.close();}
+                    });
                 });
                 provider.unbindAll();
                 provider.bindToLifecycle(this,CameraSelector.DEFAULT_BACK_CAMERA,p,analysis);
@@ -230,6 +256,6 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     @Override protected void onDestroy(){
         finished=true;if(provider!=null)provider.unbindAll();
-        scanner.close();executor.shutdown();super.onDestroy();
+        scanner.close();ocr.close();executor.shutdown();super.onDestroy();
     }
 }
