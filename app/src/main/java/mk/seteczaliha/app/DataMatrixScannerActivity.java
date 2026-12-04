@@ -46,6 +46,8 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
         new BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_DATA_MATRIX, Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E, Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39, Barcode.FORMAT_ITF).build());
     private boolean smart;
     private String previousText="";
+    private String pendingBarcode="";
+    private int barcodeFrames=0;
     private final com.google.mlkit.vision.text.TextRecognizer ocr=com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS);
     private ProcessCameraProvider provider;
     private PreviewView preview;
@@ -170,6 +172,7 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
                             String payload=code.getRawValue();
                             if(payload!=null)payload=payload.trim();
                             if(payload!=null&&!payload.trim().isEmpty()){
+                                if(smart){if(payload.equals(pendingBarcode))barcodeFrames++;else{pendingBarcode=payload;barcodeFrames=1;}break;}
                                 finished=true;
                                 captureRequested=false;
                                 lastPayload=payload;
@@ -189,6 +192,7 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
                                     String value=line.getText().trim();
                                     java.util.regex.Matcher match=java.util.regex.Pattern.compile("(?i)(?:SKU|шифра|код)\\s*[:#-]?\\s*([0-9]{5})\\b").matcher(value);
                                     if(match.find())sku=match.group(1);
+                                    else if(value.matches("[0-9]{5}")&&sku.isEmpty())sku=value;
                                     Rect rect=line.getBoundingBox();
                                     lines.add(new SmartModelSelector.Line(value,rect==null?0:rect.top,rect==null?0:rect.height()));
                                 }
@@ -200,6 +204,8 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
                                     setResult(Activity.RESULT_OK,data);finish();
                                 }
                                 previousText=candidate;
+                                if(!finished&&candidate.isEmpty()&&barcodeFrames>=5&&!pendingBarcode.isEmpty()){finished=true;completeScan(pendingBarcode);}
+                                else if(!finished)status.setText(candidate.isEmpty()?"Барам шифра, модел или баркод…":"Прочитано: "+candidate);
                             }).addOnCompleteListener(done->{if(!automatic)captureRequested=false;busy.set(false);proxy.close();});
                         }else{if(!automatic)captureRequested=false;busy.set(false);proxy.close();}
                     });
@@ -216,8 +222,8 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(lineMode?-1:dp(230),dp(lineMode?80:230),Gravity.CENTER);
         if(lineMode){lp.leftMargin=dp(20);lp.rightMargin=dp(20);}
         guide.setLayoutParams(lp);
-        hint.setText(lineMode?"ЛИНИЈА · Постави еден баркод на средината": "КВАДРАТ · Постави еден баркод во сината рамка");
-        status.setText(automatic?"Автоматско читање во означената зона":"Насочи го кодот и притисни СКЕНИРАЈ СЕГА");
+        hint.setText(smart?"ПАМЕТНО · Насочи ја целата етикета":lineMode?"ЛИНИЈА · Постави еден баркод на средината": "КВАДРАТ · Постави еден баркод во сината рамка");
+        status.setText(smart?"Барам шифра, модел или баркод…":automatic?"Автоматско читање во означената зона":"Насочи го кодот и притисни СКЕНИРАЈ СЕГА");
     }
     private void completeScan(String payload) {
         Intent data=new Intent().putExtra("data_matrix_payload",payload);
