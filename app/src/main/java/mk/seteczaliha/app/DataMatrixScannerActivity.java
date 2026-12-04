@@ -192,19 +192,20 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
                                     String value=line.getText().trim();
                                     java.util.regex.Matcher match=java.util.regex.Pattern.compile("(?i)(?:SKU|шифра|код)\\s*[:#-]?\\s*([0-9]{5})\\b").matcher(value);
                                     if(match.find())sku=match.group(1);
-                                    else if(value.matches("[0-9]{5}")&&sku.isEmpty())sku=value;
+                                    
                                     Rect rect=line.getBoundingBox();
                                     lines.add(new SmartModelSelector.Line(value,rect==null?0:rect.top,rect==null?0:rect.height()));
                                 }
                                 java.util.List<ModelNameParser.Candidate> models=SmartModelSelector.rank(lines);
                                 String candidate=!sku.isEmpty()?sku:models.isEmpty()?"":models.get(0).model;
-                                if(!candidate.isEmpty()&&candidate.equals(previousText)){
+                                if(sku.isEmpty()&&candidate.toLowerCase(java.util.Locale.ROOT).matches(".*(adapt.*sync|refresh|pixels|resolution|snapdragon|mediatek|helio|dimensity|ratio|[0-9]+gb|[0-9]+hz|[0-9]+mah).*"))candidate="";
+                                if(!candidate.isEmpty()&&(!automatic||candidate.equals(previousText))){
                                     finished=true;
                                     Intent data=new Intent().putExtra(!sku.isEmpty()?ScannerActivity.EXTRA_SKU:ScannerActivity.EXTRA_MODEL,candidate);
-                                    setResult(Activity.RESULT_OK,data);finish();
+                                    new AlertDialog.Builder(this).setTitle("Потврди препознаен текст").setMessage(candidate).setNegativeButton("Повторно",(d,w)->{finished=false;previousText="";barcodeFrames=0;}).setPositiveButton("Пребарај",(d,w)->{setResult(Activity.RESULT_OK,data);finish();}).setOnCancelListener(d->{finished=false;previousText="";}).show();
                                 }
                                 previousText=candidate;
-                                if(!finished&&candidate.isEmpty()&&barcodeFrames>=5&&!pendingBarcode.isEmpty()){finished=true;completeScan(pendingBarcode);}
+                                if(!finished&&candidate.isEmpty()&&(barcodeFrames>=5||!automatic)&&!pendingBarcode.isEmpty()){finished=true;completeScan(pendingBarcode);}
                                 else if(!finished)status.setText(candidate.isEmpty()?"Барам шифра, модел или баркод…":"Прочитано: "+candidate);
                             }).addOnCompleteListener(done->{if(!automatic)captureRequested=false;busy.set(false);proxy.close();});
                         }else{if(!automatic)captureRequested=false;busy.set(false);proxy.close();}
