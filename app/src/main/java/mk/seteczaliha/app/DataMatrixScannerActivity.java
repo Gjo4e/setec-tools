@@ -202,7 +202,7 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
                                 if(!candidate.isEmpty()&&(!automatic||candidate.equals(previousText))){
                                     finished=true;
                                     Intent data=new Intent().putExtra(!sku.isEmpty()?ScannerActivity.EXTRA_SKU:ScannerActivity.EXTRA_MODEL,candidate);
-                                    new AlertDialog.Builder(this).setTitle("Потврди препознаен текст").setMessage(candidate).setNegativeButton("Повторно",(d,w)->{finished=false;previousText="";barcodeFrames=0;}).setPositiveButton("Пребарај",(d,w)->{setResult(Activity.RESULT_OK,data);finish();}).setOnCancelListener(d->{finished=false;previousText="";}).show();
+                                    new AlertDialog.Builder(this).setTitle("Потврди препознаен текст").setMessage(candidate).setNegativeButton("Повторно",(d,which)->{finished=false;previousText="";barcodeFrames=0;}).setPositiveButton("Пребарај",(d,which)->{setResult(Activity.RESULT_OK,data);finish();}).setOnCancelListener(d->{finished=false;previousText="";}).show();
                                 }
                                 previousText=candidate;
                                 if(!finished&&candidate.isEmpty()&&(barcodeFrames>=5||!automatic)&&!pendingBarcode.isEmpty()){finished=true;completeScan(pendingBarcode);}
