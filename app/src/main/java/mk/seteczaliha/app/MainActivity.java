@@ -297,6 +297,10 @@ public final class MainActivity extends ComponentActivity {
                     int[] px=new int[size],q=new int[size];boolean[] seen=new boolean[size];bitmap.getPixels(px,0,w,0,0,w,h);
                     int end=0;for(int k=0;k<size;k++){if(k<w||k>=size-w||k%w==0||k%w==w-1){seen[k]=true;if(isWhiteEdge(px[k]))q[end++]=k;}}
                     for(int start=0;start<end;start++){int k=q[start];px[k]=0;int[] ns={k%w>0?k-1:-1,k%w<w-1?k+1:-1,k>=w?k-w:-1,k<size-w?k+w:-1};for(int v:ns)if(v>=0&&!seen[v]){seen[v]=true;if(isWhiteEdge(px[v]))q[end++]=v;}}
+                    // Remove neutral light background shadows connected to the transparent exterior.
+                    java.util.Arrays.fill(seen,false);int tail=0;
+                    for(int k=0;k<size;k++)if((px[k]>>>24)==0){seen[k]=true;q[tail++]=k;}
+                    for(int start=0;start<tail;start++){int k=q[start];int[] ns={k%w>0?k-1:-1,k%w<w-1?k+1:-1,k>=w?k-w:-1,k<size-w?k+w:-1};for(int v:ns)if(v>=0&&!seen[v]){seen[v]=true;int c=px[v],rr=(c>>16)&255,gg=(c>>8)&255,bb=c&255;int lo=Math.min(rr,Math.min(gg,bb)),hi=Math.max(rr,Math.max(gg,bb));if(lo>=195&&hi-lo<=16){px[v]=0;q[tail++]=v;}}}
                     int l=w,r=-1,t=h,b=-1;for(int k=0;k<size;k++)if((px[k]>>>24)>32){int x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
                     if(r<l||b<t)return;
                     android.graphics.Bitmap full=android.graphics.Bitmap.createBitmap(px,w,h,android.graphics.Bitmap.Config.ARGB_8888);
