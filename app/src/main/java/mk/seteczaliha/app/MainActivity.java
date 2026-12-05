@@ -297,15 +297,11 @@ public final class MainActivity extends ComponentActivity {
                     int[] px=new int[size],q=new int[size];boolean[] seen=new boolean[size];bitmap.getPixels(px,0,w,0,0,w,h);
                     int end=0;for(int k=0;k<size;k++){if(k<w||k>=size-w||k%w==0||k%w==w-1){seen[k]=true;if(isWhiteEdge(px[k]))q[end++]=k;}}
                     for(int start=0;start<end;start++){int k=q[start];px[k]=0;int[] ns={k%w>0?k-1:-1,k%w<w-1?k+1:-1,k>=w?k-w:-1,k<size-w?k+w:-1};for(int v:ns)if(v>=0&&!seen[v]){seen[v]=true;if(isWhiteEdge(px[v]))q[end++]=v;}}
-                    // Remove neutral light background shadows connected to the transparent exterior.
-                    java.util.Arrays.fill(seen,false);int tail=0;
-                    for(int k=0;k<size;k++)if((px[k]>>>24)==0){seen[k]=true;q[tail++]=k;}
-                    for(int start=0;start<tail;start++){int k=q[start];int[] ns={k%w>0?k-1:-1,k%w<w-1?k+1:-1,k>=w?k-w:-1,k<size-w?k+w:-1};for(int v:ns)if(v>=0&&!seen[v]){seen[v]=true;int c=px[v],rr=(c>>16)&255,gg=(c>>8)&255,bb=c&255;int lo=Math.min(rr,Math.min(gg,bb)),hi=Math.max(rr,Math.max(gg,bb));if(lo>=195&&hi-lo<=16){px[v]=0;q[tail++]=v;}}}
-                    // Remove enclosed near-white background regions for products with open geometry.
-                    for(int k=0;k<size;k++){int c=px[k];int rr=(c>>16)&255,gg=(c>>8)&255,bb=c&255;int lo=Math.min(rr,Math.min(gg,bb)),hi=Math.max(rr,Math.max(gg,bb));if(lo>=242&&hi-lo<=12)px[k]=0;}
-                    // Feather bright neutral fringe adjacent to transparency.
-                    int[] original=px.clone();
-                    for(int y=1;y<h-1;y++)for(int x=1;x<w-1;x++){int k=y*w+x,c=original[k];if((c>>>24)==0)continue;int rr=(c>>16)&255,gg=(c>>8)&255,bb=c&255;int lo=Math.min(rr,Math.min(gg,bb)),hi=Math.max(rr,Math.max(gg,bb));if(lo<155||hi-lo>24)continue;if((original[k-1]>>>24)==0||(original[k+1]>>>24)==0||(original[k-w]>>>24)==0||(original[k+w]>>>24)==0){int alpha=Math.min(c>>>24,Math.max(0,(242-lo)*255/87));px[k]=(c&0xffffff)|(alpha<<24);}}
+                    // Preserve enclosed white product surfaces; reject uncertain cutouts.
+                    int[] sourcePixels=new int[size];bitmap.getPixels(sourcePixels,0,w,0,0,w,h);
+                    int interior=0,removedInterior=0;
+                    for(int y=h/4;y<3*h/4;y++)for(int x=w/4;x<3*w/4;x++){int k=y*w+x;interior++;if((px[k]>>>24)==0&&(sourcePixels[k]>>>24)>0)removedInterior++;}
+                    if(removedInterior>interior*0.20)return;
                     int l=w,r=-1,t=h,b=-1;for(int k=0;k<size;k++)if((px[k]>>>24)>32){int x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
                     if(r<l||b<t)return;
                     android.graphics.Bitmap full=android.graphics.Bitmap.createBitmap(px,w,h,android.graphics.Bitmap.Config.ARGB_8888);
@@ -317,7 +313,7 @@ public final class MainActivity extends ComponentActivity {
                 }catch(Exception ignored){}finally{if(bitmap!=null)bitmap.recycle();}
             }).start();
         }
-        private boolean isWhiteEdge(int p){int r=(p>>16)&255,g=(p>>8)&255,b=p&255;return (p>>>24)<10||(Math.min(r,Math.min(g,b))>=230&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<=20);}
+        private boolean isWhiteEdge(int p){int r=(p>>16)&255,g=(p>>8)&255,b=p&255;return (p>>>24)<10||(Math.min(r,Math.min(g,b))>=248&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<=7);}
         @JavascriptInterface public void openReleasePage() {
             runOnUiThread(() -> {
                 try {
