@@ -275,6 +275,40 @@ public final class MainActivity extends ComponentActivity {
         if (ui != null) ui.evaluateJavascript(command, null);
     }
     private final class UiBridge {
+        @JavascriptInterface public void prepareProductImage(String url) {
+            new Thread(() -> {
+                android.graphics.Bitmap bitmap=null;
+                try {
+                    java.net.URL u=new java.net.URL(url);
+                    if(!"https".equals(u.getProtocol()) && !"http".equals(u.getProtocol())) return;
+                    java.net.HttpURLConnection conn=(java.net.HttpURLConnection)u.openConnection();
+                    conn.setConnectTimeout(8000);conn.setReadTimeout(10000);
+                    conn.setRequestProperty("User-Agent","Mozilla/5.0");
+                    conn.setRequestProperty("Referer",HOME);
+                    byte[] bytes;
+                    try(java.io.InputStream in=conn.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                        byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>12000000)return;out.write(buf,0,n);}bytes=out.toByteArray();
+                    }finally{conn.disconnect();}
+                    android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();
+                    opts.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+                    opts.inSampleSize=1;while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1000)opts.inSampleSize*=2;
+                    opts.inJustDecodeBounds=false;bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);if(bitmap==null)return;
+                    int w=bitmap.getWidth(),h=bitmap.getHeight(),size=w*h;
+                    int[] px=new int[size],q=new int[size];boolean[] seen=new boolean[size];bitmap.getPixels(px,0,w,0,0,w,h);
+                    int end=0;for(int k=0;k<size;k++){if(k<w||k>=size-w||k%w==0||k%w==w-1){seen[k]=true;if(isWhiteEdge(px[k]))q[end++]=k;}}
+                    for(int start=0;start<end;start++){int k=q[start];px[k]=0;int[] ns={k%w>0?k-1:-1,k%w<w-1?k+1:-1,k>=w?k-w:-1,k<size-w?k+w:-1};for(int v:ns)if(v>=0&&!seen[v]){seen[v]=true;if(isWhiteEdge(px[v]))q[end++]=v;}}
+                    int l=w,r=-1,t=h,b=-1;for(int k=0;k<size;k++)if((px[k]>>>24)>32){int x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
+                    if(r<l||b<t)return;
+                    android.graphics.Bitmap full=android.graphics.Bitmap.createBitmap(px,w,h,android.graphics.Bitmap.Config.ARGB_8888);
+                    android.graphics.Bitmap crop=android.graphics.Bitmap.createBitmap(full,l,t,r-l+1,b-t+1);
+                    java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();crop.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+                    String data="data:image/png;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+                    if(crop!=full)crop.recycle();full.recycle();
+                    runOnUiThread(()->js("window.onPreparedProductImage("+JSONObject.quote(url)+","+JSONObject.quote(data)+");"));
+                }catch(Exception ignored){}finally{if(bitmap!=null)bitmap.recycle();}
+            }).start();
+        }
+        private boolean isWhiteEdge(int p){int r=(p>>16)&255,g=(p>>8)&255,b=p&255;return (p>>>24)<10||(Math.min(r,Math.min(g,b))>=230&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<=20);}
         @JavascriptInterface public void openReleasePage() {
             runOnUiThread(() -> {
                 try {
