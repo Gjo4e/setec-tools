@@ -65,7 +65,7 @@ public final class CompareModelsActivity extends ComponentActivity {
     private final boolean[] lookupProduct=new boolean[2];
 
     private static final class Product {
-        String name,club,regular,sku,description="",source="",image="";
+        String name,club,regular,sku,description="",source="";
         Map<String,String> facts=new LinkedHashMap<>();
         List<String> details=new ArrayList<>();
         List<String> highlights=new ArrayList<>();
@@ -76,7 +76,6 @@ public final class CompareModelsActivity extends ComponentActivity {
                 Product p=new Product();
                 p.name=obj.optString("name").trim();
                 if(p.name.length()<4)return null;
-                p.image=obj.optString("image").trim();
                 p.club=obj.optString("club").trim();
                 p.regular=obj.optString("regular").trim();
                 p.sku=obj.optString("sku").trim();
@@ -164,7 +163,7 @@ public final class CompareModelsActivity extends ComponentActivity {
 
         LinearLayout screen=new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackgroundColor(0xFF040C16);
+        screen.setBackgroundColor(0xFF080D14);
         setContentView(screen);
         screenRoot=screen;
 
@@ -205,11 +204,11 @@ public final class CompareModelsActivity extends ComponentActivity {
             LinearLayout panel=new LinearLayout(this);
             panel.setOrientation(LinearLayout.VERTICAL);
             panel.setPadding(dp(15),dp(16),dp(15),dp(16));
-            panel.setBackground(gradient(i==0?0xFF12374E:0xFF102B49,0xFF111D2B,i==0?0xFF1D7298:0xFF245278,16));
+            panel.setBackground(gradient(i==0?0xFF12374E:0xFF252443,0xFF111D2B,i==0?0xFF1D7298:0xFF514C88,16));
             LinearLayout.LayoutParams panelParams=new LinearLayout.LayoutParams(-1,-2);
             panelParams.topMargin=dp(i==0?16:12);
             content.addView(panel,panelParams);
-            TextView slotTitle=text(i==0?"01  ПРВ ПРОИЗВОД":"02  ВТОР ПРОИЗВОД",12,true,i==0?0xFF36C5FF:0xFF36C5FF);
+            TextView slotTitle=text(i==0?"01  ПРВ ПРОИЗВОД":"02  ВТОР ПРОИЗВОД",12,true,i==0?0xFF36C5FF:0xFFAA9AFF);
             panel.addView(slotTitle);
             TextView sub=text("Скенирај или напиши шифра од 4–8 цифри",12,false,0xFFACBED2);
             LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(7);
@@ -246,7 +245,7 @@ public final class CompareModelsActivity extends ComponentActivity {
                 }
                 @Override public void afterTextChanged(Editable e){}
             });
-            Button scan=button("▣  Скенирај",i==0?0xFF167CB7:0xFF167CB7);
+            Button scan=button("▣  Скенирај",i==0?0xFF167CB7:0xFF6153A9);
             scanButtons[i]=scan;
             LinearLayout.LayoutParams sb=new LinearLayout.LayoutParams(dp(125),dp(52));
             sb.leftMargin=dp(8);entry.addView(scan,sb);
@@ -313,7 +312,7 @@ public final class CompareModelsActivity extends ComponentActivity {
                 "document.querySelectorAll('dl').forEach(dl=>{let key='';[...dl.children].forEach(el=>{if(el.tagName==='DT')key=el.innerText.trim();else if(el.tagName==='DD')add(key,el.innerText.trim())})});"+
                 "document.querySelectorAll('[class*=specification] li,[class*=Specification] li,[class*=description] li,[class*=Description] li,[id*=description] li,[id*=spec] li').forEach(el=>add('',el.innerText));"+
                 "document.querySelectorAll('li').forEach(el=>{if(details.length<180)add('',el.innerText)});"+
-                "return JSON.stringify({image:(document.querySelector('meta[property=og:image]')||{}).content||'',name:title,sku:m[1],club:club?club[1].trim():'',regular:regular?regular[1].trim():'',source:location.href,details:details.slice(0,220),description:details.slice(0,120).join('\\n')});})()";
+                "return JSON.stringify({name:title,sku:m[1],club:club?club[1].trim():'',regular:regular?regular[1].trim():'',source:location.href,details:details.slice(0,220),description:details.slice(0,120).join('\\n')});})()";
             lookupBrowsers[slot].evaluateJavascript(script,result->{
                 if(serial!=lookupSerial[slot])return;
                 String json=decodeWebString(result);
@@ -428,39 +427,6 @@ public final class CompareModelsActivity extends ComponentActivity {
         dialog.show();
     }
 
-    private LinearLayout neonProduct(Product product,int slot){
-        LinearLayout card=new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(10),dp(12),dp(10),dp(12));
-        card.setBackground(gradient(0xFF102B49,0xFF071421,0xFF2377AD,18));
-        android.widget.ImageView image=new android.widget.ImageView(this);
-        image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        image.setPadding(dp(8),dp(8),dp(8),dp(8));
-        image.setBackground(gradient(0xFF124B83,0xFF081827,0xFF245278,14));
-        card.addView(image,new LinearLayout.LayoutParams(-1,dp(150)));
-        if(product!=null&&product.image.startsWith("https://")){
-            final String url=product.image;
-            new Thread(()->{try{
-                java.net.URLConnection connection=new java.net.URL(url).openConnection();
-                connection.setConnectTimeout(5000);connection.setReadTimeout(5000);
-                try(java.io.InputStream stream=connection.getInputStream()){
-                    android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeStream(stream);
-                    if(bitmap!=null)runOnUiThread(()->{if(!isFinishing())image.setImageBitmap(bitmap);});
-                }
-            }catch(Exception ignored){} }).start();
-        }
-        TextView name=text(product==null?"Производ "+slot:product.name,15,true,Color.WHITE);
-        name.setPadding(0,dp(10),0,dp(6));card.addView(name);
-        if(product!=null){
-            double own=priceNumber(product.club);
-            Product other=products[slot==1?1:0];
-            double rival=other==null?Double.NaN:priceNumber(other.club);
-            boolean cheaper=!Double.isNaN(own)&&!Double.isNaN(rival)&&own<rival;
-            card.addView(text(price(product.club),20,true,cheaper?0xFF54E5A2:0xFF56C8FF));
-            card.addView(text("Клуб цена",11,false,0xFFA4BCD3));
-        }
-        return card;
-    }
     private void render(){
         table.removeAllViews();
         for(int i=0;i<2;i++){
@@ -480,9 +446,9 @@ public final class CompareModelsActivity extends ComponentActivity {
         LinearLayout models=new LinearLayout(this);
         models.setOrientation(LinearLayout.HORIZONTAL);
         table.addView(models);
-        models.addView(neonProduct(left,1),
+        models.addView(columnCard(left==null?"Модел 1":left.name,left==null?"Неизбран":subtitle(left)),
             columnParams(false));
-        models.addView(neonProduct(right,2),
+        models.addView(columnCard(right==null?"Модел 2":right.name,right==null?"Неизбран":subtitle(right)),
             columnParams(true));
 
         row("Клуб цена", left==null?"—":price(left.club),right==null?"—":price(right.club),false);
