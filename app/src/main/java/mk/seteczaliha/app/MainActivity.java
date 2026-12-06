@@ -293,24 +293,27 @@ public final class MainActivity extends ComponentActivity {
                     opts.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
                     opts.inSampleSize=1;while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1000)opts.inSampleSize*=2;
                     opts.inJustDecodeBounds=false;bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);if(bitmap==null)return;
-                    int w=bitmap.getWidth(),h=bitmap.getHeight(),size=w*h;
-                    int[] px=new int[size],q=new int[size];boolean[] seen=new boolean[size];bitmap.getPixels(px,0,w,0,0,w,h);
-                    int end=0;for(int k=0;k<size;k++){if(k<w||k>=size-w||k%w==0||k%w==w-1){seen[k]=true;if(isWhiteEdge(px[k]))q[end++]=k;}}
-                    for(int start=0;start<end;start++){int k=q[start];px[k]=0;int[] ns={k%w>0?k-1:-1,k%w<w-1?k+1:-1,k>=w?k-w:-1,k<size-w?k+w:-1};for(int v:ns)if(v>=0&&!seen[v]){seen[v]=true;if(isWhiteEdge(px[v]))q[end++]=v;}}
-                    // Preserve enclosed white product surfaces; reject uncertain cutouts.
-                    int[] sourcePixels=new int[size];bitmap.getPixels(sourcePixels,0,w,0,0,w,h);
-                    int interior=0,removedInterior=0;
-                    for(int y=h/4;y<3*h/4;y++)for(int x=w/4;x<3*w/4;x++){int k=y*w+x;interior++;if((px[k]>>>24)==0&&(sourcePixels[k]>>>24)>0)removedInterior++;}
-                    if(removedInterior>interior*0.20)return;
-                    int l=w,r=-1,t=h,b=-1;for(int k=0;k<size;k++)if((px[k]>>>24)>32){int x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
-                    if(r<l||b<t)return;
-                    android.graphics.Bitmap full=android.graphics.Bitmap.createBitmap(px,w,h,android.graphics.Bitmap.Config.ARGB_8888);
-                    android.graphics.Bitmap crop=android.graphics.Bitmap.createBitmap(full,l,t,r-l+1,b-t+1);
-                    java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();crop.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
-                    String data="data:image/png;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
-                    if(crop!=full)crop.recycle();full.recycle();
-                    runOnUiThread(()->js("window.onPreparedProductImage("+JSONObject.quote(url)+","+JSONObject.quote(data)+");"));
-                }catch(Exception ignored){}finally{if(bitmap!=null)bitmap.recycle();}
+                    com.google.mlkit.vision.segmentation.subject.SubjectSegmenter segmenter=com.google.mlkit.vision.segmentation.subject.SubjectSegmentation.getClient(new com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions.Builder().enableForegroundBitmap().build());
+                    try {
+                        android.graphics.Bitmap foreground=null;
+                        for(int attempt=0;attempt<3;attempt++){
+                            try {
+                                foreground=com.google.android.gms.tasks.Tasks.await(segmenter.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap,0)),30,java.util.concurrent.TimeUnit.SECONDS).getForegroundBitmap();
+                                if(foreground!=null)break;
+                            }catch(Exception e){if(attempt==2)throw e;Thread.sleep(5000);}
+                        }
+                        if(foreground==null)return;
+                        int w=foreground.getWidth(),h=foreground.getHeight();int[] px=new int[w*h];foreground.getPixels(px,0,w,0,0,w,h);
+                        int l=w,r=-1,t=h,b=-1,count=0;
+                        for(int k=0;k<px.length;k++)if((px[k]>>>24)>40){int x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);count++;}
+                        if(r<l||b<t||count<px.length/100)return;
+                        android.graphics.Bitmap crop=android.graphics.Bitmap.createBitmap(foreground,l,t,r-l+1,b-t+1);
+                        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();crop.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+                        String data="data:image/png;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+                        if(crop!=foreground)crop.recycle();if(foreground!=bitmap)foreground.recycle();
+                        runOnUiThread(()->js("window.onPreparedProductImage("+JSONObject.quote(url)+","+JSONObject.quote(data)+");"));
+                    }finally{segmenter.close();}
+                    }catch(Exception ignored){}finally{if(bitmap!=null)bitmap.recycle();}
             }).start();
         }
         private boolean isWhiteEdge(int p){int r=(p>>16)&255,g=(p>>8)&255,b=p&255;return (p>>>24)<10||(Math.min(r,Math.min(g,b))>=248&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<=7);}
