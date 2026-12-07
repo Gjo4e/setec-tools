@@ -510,7 +510,7 @@ body.dark #dashboard .oneHome .oneCategories button svg{background:linear-gradie
 #dashboard .oneHome .oneFeatures:not(.homeStock){margin-top:12px}
 #dashboard .oneHome .oneQuick button:focus-visible,#dashboard .oneHome .oneCategories button:focus-visible,#dashboard .oneHome .oneFeatures button:focus-visible{outline:2px solid #62baff;outline-offset:2px}
 @media(max-width:350px){#dashboard .oneHome .oneQuick button{padding:9px;gap:7px;font-size:12px}#dashboard .oneHome .oneQuick button svg{width:25px;height:25px}#dashboard .oneHome .oneCategories button svg{width:42px;height:42px;padding:9px}}
-</style></head>
+</style><style id="navIcons20261207">body nav.tabs .tab .navIcon{display:flex!important;align-items:center;justify-content:center;width:30px;height:30px;margin:0 0 4px!important;flex:none;color:inherit}body nav.tabs .tab .navIcon svg{display:block;width:25px;height:25px;overflow:visible}body.dark nav.tabs .tab .navIcon{color:#b8cce0}body.dark nav.tabs .tab.active .navIcon{color:#8ed1ff;filter:drop-shadow(0 1px 4px #258bff66)}body nav.tabs .tab{gap:3px!important}body nav.tabs .tab:active .navIcon{transform:scale(.93)}</style></head>
 <body><header class="head"><div class="brand"><svg class="setecS" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sGlow" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#7bd6ff"/><stop offset=".52" stop-color="#258dff"/><stop offset="1" stop-color="#2551db"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="17" fill="#102744" stroke="#397dc7" stroke-width="1.5"/><path d="M46 18c-7-6-21-6-28 1-7 7-4 15 7 17l12 2c9 2 8 9 0 11-8 2-17 0-23-5" fill="none" stroke="url(#sGlow)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 12l5 4-6 6M19 50l-5-4 6-6" fill="none" stroke="#9ce8ff" stroke-width="2.5" stroke-linecap="round"/></svg><span class="brandText">Setec <span class="brandTools">Tools</span></span></div><p class="notOfficial">Неофицијална алатка за SETEC производи</p></header>
 
 <main class="wrap">
@@ -598,12 +598,12 @@ body.dark #dashboard .oneHome .oneCategories button svg{background:linear-gradie
 <p class="mutedFoot">Неофицијална апликација. Податоците за производите се преземаат од Setec.mk. Автоматската достапност во Годи сè уште не е потврдена.</p>
 </main>
 <nav class="tabs" aria-label="Главна навигација">
-<button class="tab active" id="scanTab" onclick="switchTab('scan')"><span>⌂</span>Почетна</button>
-<button class="tab" id="searchTab" onclick="switchTab('search')"><span>⌕</span>Барај</button>
-<button class="tab" id="batchTab" onclick="switchTab('batch')"><span>▤</span>Листа</button>
-<button class="tab" onclick="SetecApp.openCompare()"><span>⇄</span>Спореди</button>
-<button class="tab" onclick="SetecApp.openPcConfigurator()"><span>▣</span>Состави PC</button>
-<button class="tab" id="settingsTab" onclick="showSettings()"><span>⚙</span>Поставки</button>
+<button class="tab active" id="scanTab" onclick="switchTab('scan')"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></svg></span>Почетна</button>
+<button class="tab" id="searchTab" onclick="switchTab('search')"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></span>Барај</button>
+<button class="tab" id="batchTab" onclick="switchTab('batch')"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 8h7M9 12h7M9 16h7M2 7h3M2 12h3M2 17h3"/></svg></span>Листа</button>
+<button class="tab" onclick="SetecApp.openCompare()"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg></span>Спореди</button>
+<button class="tab" onclick="SetecApp.openPcConfigurator()"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="13" height="11" rx="1.5"/><path d="M8.5 15v5m-4 0h8"/><rect x="17" y="3" width="5" height="18" rx="1.5"/><path d="M19 7h1m-1 3h1m-.5 7h.1"/></svg></span>Состави PC</button>
+<button class="tab" id="settingsTab" onclick="showSettings()"><span class="navIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 2-.6 3-2 .9L4.8 4.2 2.2 8.7l2.4 2v2.6l-2.4 2 2.6 4.5 2.6-1.7 2 .9.6 3h4l.6-3 2-.9 2.6 1.7 2.6-4.5-2.4-2v-2.6l2.4-2-2.6-4.5-2.6 1.7-2-.9L14 2z"/><circle cx="12" cy="12" r="3.2"/></svg></span>Поставки</button>
 </nav>
 <script src="setec_categories.js"></script>
 <script>
