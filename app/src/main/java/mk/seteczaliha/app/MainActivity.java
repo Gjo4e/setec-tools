@@ -341,13 +341,35 @@ public final class MainActivity extends ComponentActivity {
                         }
                         if(foreground==null)return;
                         int w=foreground.getWidth(),h=foreground.getHeight();int[] px=new int[w*h];foreground.getPixels(px,0,w,0,0,w,h);
+                        // Suppress white matte only within two pixels of the segmentation boundary.
+                        int[] original=px.clone();
+                        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                            int k=y*w+x,p=original[k],a=p>>>24;
+                            if(a==0)continue;
+                            int red=(p>>16)&255,green=(p>>8)&255,blue=p&255;
+                            int lo=Math.min(red,Math.min(green,blue)),hi=Math.max(red,Math.max(green,blue));
+                            if(lo<185||hi-lo>32)continue;
+                            int distance=3;
+                            for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){
+                                int d=Math.abs(dx)+Math.abs(dy);if(d==0||d>2||d>=distance)continue;
+                                int xx=x+dx,yy=y+dy;
+                                if(xx<0||yy<0||xx>=w||yy>=h||(original[yy*w+xx]>>>24)<45)distance=d;
+                            }
+                            if(distance<=2){
+                                float strength=(lo-185)/70f;
+                                float factor=distance==1?0.90f:0.48f;
+                                int alpha=Math.max(0,Math.round(a*(1f-strength*factor)));
+                                px[k]=(p&0x00ffffff)|(alpha<<24);
+                            }
+                        }
                         int l=w,r=-1,t=h,b=-1,count=0;
                         for(int k=0;k<px.length;k++)if((px[k]>>>24)>40){int x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);count++;}
                         if(r<l||b<t||count<px.length/100)return;
-                        android.graphics.Bitmap crop=android.graphics.Bitmap.createBitmap(foreground,l,t,r-l+1,b-t+1);
+                        android.graphics.Bitmap cleaned=android.graphics.Bitmap.createBitmap(px,w,h,android.graphics.Bitmap.Config.ARGB_8888);
+                        android.graphics.Bitmap crop=android.graphics.Bitmap.createBitmap(cleaned,l,t,r-l+1,b-t+1);
                         java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();crop.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
                         String data="data:image/png;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
-                        if(crop!=foreground)crop.recycle();if(foreground!=bitmap)foreground.recycle();
+                        if(crop!=cleaned)crop.recycle();cleaned.recycle();if(foreground!=bitmap)foreground.recycle();
                         runOnUiThread(()->js("window.onPreparedProductImage("+JSONObject.quote(url)+","+JSONObject.quote(data)+");"));
                     }finally{segmenter.close();}
                     }catch(Exception ignored){}finally{if(bitmap!=null)bitmap.recycle();}
