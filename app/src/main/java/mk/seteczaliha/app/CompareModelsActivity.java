@@ -281,8 +281,8 @@ public final class CompareModelsActivity extends ComponentActivity {
         resultHeader=compareHeader;content.addView(compareHeader,ch);
         Button edit=button("‹ Измени производи",0xFF19354F);compareHeader.addView(edit);edit.setOnClickListener(v->{analysisSerial++;resultMode=false;render();});
         compareHeader.addView(text("РЕЗУЛТАТИ ОД СПОРЕДБАТА",14,true,0xFF51B9FF));
-        compareHeader.addView(text("Избери приказ на резултатите",12,false,0xFF93A8BE));
-        LinearLayout tabRow=new LinearLayout(this);compareHeader.addView(tabRow);String[] labels={"Резиме","Спецификации","Перформанси"};for(int j=0;j<3;j++){final int k=j;tabs[j]=button(labels[j],0xFF17283A);tabRow.addView(tabs[j],new LinearLayout.LayoutParams(0,dp(48),1));tabs[j].setOnClickListener(v->{activeTab=k;render();});}
+        compareHeader.addView(text("AI препорака и проверени цени",12,false,0xFF93A8BE));
+        
 
         table=new LinearLayout(this);
         table.setOrientation(LinearLayout.VERTICAL);
@@ -460,7 +460,7 @@ public final class CompareModelsActivity extends ComponentActivity {
                 :"↻ Замени шифра "+(i+1));
         }
         if(!resultMode)return;
-        for(int j=0;j<3;j++)tabs[j].setBackgroundTintList(ColorStateList.valueOf(j==activeTab?0xFF176ED0:0xFF17283A));
+        
         Product left=products[0],right=products[1];
         if(left==null&&right==null){
             table.addView(text("Прво скенирај ја SETEC шифрата за левиот производ, па за десниот.",13,false,theme(0xFF657081,0xFFB6C3D3)));
@@ -473,20 +473,8 @@ public final class CompareModelsActivity extends ComponentActivity {
         LinearLayout models=new LinearLayout(this);models.setOrientation(LinearLayout.HORIZONTAL);table.addView(models);
         models.addView(resultCard(left),columnParams(false));models.addView(resultCard(right),columnParams(true));
         if(left==null||right==null)return;
-        List<SetecCompareRows.Row> rows=SetecCompareRows.build(left.name,left.facts,left.details,right.name,right.facts,right.details);
-        if(activeTab==0){
-            aiResult=text(aiAnswer.isEmpty()?"✦ AI анализа · се вчитува…":aiAnswer,14,false,Color.WHITE);
-            aiResult.setPadding(dp(14),dp(15),dp(14),dp(15));aiResult.setLineSpacing(dp(3),1f);aiResult.setBackground(gradient(0xFF20204A,0xFF102338,0xFF7966DC,16));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(12);table.addView(aiResult,ap);
-        }else if(activeTab==1){
-            table.addView(text("Заеднички спецификации",17,true,INK));for(SetecCompareRows.Row spec:rows)row(spec.label,spec.left,spec.right,spec.comparable);
-            table.addView(fullSpecsCard(left,1));table.addView(fullSpecsCard(right,2));
-        }else{
-            table.addView(text("Перформанси · објавени спецификации",17,true,INK));
-            table.addView(text("Нема измерени benchmark резултати. Не се пресметуваат измислени проценти.",12,false,0xFF9EB4CB));
-            int count=0;for(SetecCompareRows.Row spec:rows){String g=specGroup(spec.label);if(g.equals("Процесор и перформанси")||g.equals("Меморија и складирање")||g.equals("Екран и графика")||g.equals("Батерија и напојување")){row(spec.label,spec.left,spec.right,spec.comparable);count++;}}
-            if(count==0)table.addView(text("Нема доволно заеднички податоци.",13,false,INK));
-        }
-        if(activeTab!=0){LinearLayout refs=new LinearLayout(this);table.addView(refs);addSource(refs,left,false);addSource(refs,right,true);}
+        aiResult=text(aiAnswer.isEmpty()?"✦ AI анализа · се вчитува…":aiAnswer,14,false,Color.WHITE);
+        aiResult.setPadding(dp(14),dp(15),dp(14),dp(15));aiResult.setLineSpacing(dp(3),1f);aiResult.setBackground(gradient(0xFF20204A,0xFF102338,0xFF7966DC,16));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(12);table.addView(aiResult,ap);
     }
 
     private String stockLabel(Product p){
