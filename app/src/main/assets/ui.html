@@ -1069,7 +1069,7 @@ function displayResults(){
  if(pendingSku){const exact=visible.filter(p=>p.sku===pendingSku);const match=exact.length===1?exact[0]:(/^[0-9]{13}$/.test(pendingSku)&&visible.length===1?visible[0]:null);if(match){pendingSku='';openProduct(match)}}
 }
 window.showResults=function(json,reset){
- if(aiSearchPending&&!reset&&lastQuery===aiSearchQuery){try{const rows=JSON.parse(json);if(Array.isArray(rows))for(const p of rows){if(!p||!validUrl(p.url))continue;const i=aiSearchRows.findIndex(x=>x.url===p.url);if(i<0)aiSearchRows.push(p);else aiSearchRows[i]={...aiSearchRows[i],...Object.fromEntries(Object.entries(p).filter(([k,v])=>v))};} if(aiEligible(aiSearchRows).length>=3){clearTimeout(aiSearchTimer);aiSearchTimer=setTimeout(()=>aiCatalogDone(aiSearchRows),0);} }catch(e){}}
+
  try{
   let a=JSON.parse(json);if(!Array.isArray(a))a=[];
   a=a.filter(p=>p&&validUrl(p.url)).slice(0,500);
