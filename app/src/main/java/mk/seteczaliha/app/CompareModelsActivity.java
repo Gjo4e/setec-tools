@@ -481,9 +481,6 @@ public final class CompareModelsActivity extends ComponentActivity {
         if(activeTab==0){
             aiResult=text(aiAnswer.isEmpty()?"✦ AI анализа · се вчитува…":aiAnswer,14,false,Color.WHITE);
             aiResult.setPadding(dp(14),dp(15),dp(14),dp(15));aiResult.setLineSpacing(dp(3),1f);aiResult.setBackground(gradient(0xFF20204A,0xFF102338,0xFF7966DC,16));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(12);table.addView(aiResult,ap);
-            addEvidenceVerdict(left,right,rows);
-            table.addView(text("Клучни разлики",17,true,INK));int count=0;
-            for(SetecCompareRows.Row spec:rows){if(spec.comparable&&!spec.left.equalsIgnoreCase(spec.right)){row(spec.label,spec.left,spec.right,true);if(++count==5)break;}}
         }else if(activeTab==1){
             table.addView(text("Заеднички спецификации",17,true,INK));for(SetecCompareRows.Row spec:rows)row(spec.label,spec.left,spec.right,spec.comparable);
             table.addView(fullSpecsCard(left,1));table.addView(fullSpecsCard(right,2));
@@ -493,7 +490,7 @@ public final class CompareModelsActivity extends ComponentActivity {
             int count=0;for(SetecCompareRows.Row spec:rows){String g=specGroup(spec.label);if(g.equals("Процесор и перформанси")||g.equals("Меморија и складирање")||g.equals("Екран и графика")||g.equals("Батерија и напојување")){row(spec.label,spec.left,spec.right,spec.comparable);count++;}}
             if(count==0)table.addView(text("Нема доволно заеднички податоци.",13,false,INK));
         }
-        LinearLayout refs=new LinearLayout(this);table.addView(refs);addSource(refs,left,false);addSource(refs,right,true);
+        if(activeTab!=0){LinearLayout refs=new LinearLayout(this);table.addView(refs);addSource(refs,left,false);addSource(refs,right,true);}
     }
 
     private String stockLabel(Product p){
