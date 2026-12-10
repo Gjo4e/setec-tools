@@ -65,7 +65,7 @@ public final class CompareModelsActivity extends ComponentActivity {
     private int activeTab=0;
     private final android.widget.ImageView[] photos=new android.widget.ImageView[2];
     private final Button[] tabs=new Button[3];
-    private String purpose="Гејминг";
+    private final String purpose="Општа употреба";
     private boolean resultMode=false;
     private int analysisSerial=0;
     private final TextView[] cards=new TextView[2];
@@ -210,7 +210,7 @@ public final class CompareModelsActivity extends ComponentActivity {
         TextView intro=text("Скенирај или внеси SETEC шифра. Производот автоматски се проверува на Setec.mk и се додава во споредбата.",13,false,0xFFB6C8DC);
         intro.setLineSpacing(dp(3),1f);
         selection=new LinearLayout(this);selection.setOrientation(LinearLayout.VERTICAL);content.addView(selection);
-        selection.addView(text("1  Избери производи     2  Намена     3  Резултат",12,true,0xFF58BFFF));
+        selection.addView(text("1  Избери производи       2  Резултат",12,true,0xFF58BFFF));
         LinearLayout pair=new LinearLayout(this);pair.setOrientation(LinearLayout.HORIZONTAL);selection.addView(pair);
 
         for(int i=0;i<2;i++){
@@ -273,10 +273,6 @@ public final class CompareModelsActivity extends ComponentActivity {
         overview=text("Внеси ја првата шифра за да започне проверката.",13,false,0xFFACBED2);
         overview.setPadding(dp(2),dp(20),dp(2),dp(8));
         selection.addView(overview);
-        selection.addView(text("За која намена ги споредуваш?",18,true,Color.WHITE));
-        android.widget.RadioGroup purposes=new android.widget.RadioGroup(this);
-        for(String label:new String[]{"Гејминг","Работа","Учење","Видео / монтажа","Општа употреба"}){android.widget.RadioButton rb=new android.widget.RadioButton(this);rb.setId(View.generateViewId());rb.setText(label);rb.setTextColor(Color.WHITE);purposes.addView(rb);if(label.equals(purpose))rb.setChecked(true);}
-        purposes.setOnCheckedChangeListener((g,id)->{android.widget.RadioButton rb=g.findViewById(id);if(rb!=null)purpose=rb.getText().toString();});selection.addView(purposes);
         analyze=button("✦ AI Анализирај и спореди",0xFF087DE5);selection.addView(analyze,new LinearLayout.LayoutParams(-1,dp(56)));analyze.setOnClickListener(v->startAnalysis());Button config=button("AI поставки · API клуч",0xFF17283A);selection.addView(config);config.setOnClickListener(v->configureAi());
 
         LinearLayout compareHeader=new LinearLayout(this);
