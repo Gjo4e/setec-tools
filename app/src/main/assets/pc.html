@@ -60,14 +60,30 @@ body.dark .ghost{background:#172537!important;border-color:#365375!important;col
 body.dark input,body.dark select{background:#0c1827!important;color:#eff7ff!important;border-color:#365b80!important}
 body.dark .small{color:#aec2d8!important}
 body.dark .primary,body.dark .cta{background:linear-gradient(115deg,#1479e8,#28b3ff)!important;border-color:#299cfa!important;color:white!important}
+/* PC studio layout */
+.header{position:sticky;top:0;z-index:10;padding:13px 15px!important}
+main{padding:14px 14px 90px}
+.studio{padding:18px;border-radius:20px;background:linear-gradient(135deg,#142a49,#29234b);color:#fff;margin-bottom:16px;border:1px solid #5263a0}
+.studio h2{margin:0 0 6px;font-size:23px}.studio p{margin:0;color:#b9cce4;font-size:12px}
+.studio .bar{height:7px;background:#ffffff25;margin:15px 0 6px}.studio .fill{background:#67b9ff}
+.categories{grid-template-columns:1fr;gap:8px}
+.cat,body.dark .cat:nth-child(n){display:grid;grid-template-columns:42px 1fr 24px;grid-template-rows:auto auto;column-gap:12px;align-items:center;min-height:76px;padding:10px 12px;background:var(--bg)!important;border:1px solid var(--line)!important;box-shadow:none}
+.cat .sym{grid-row:1/3;display:grid;place-items:center;width:42px;height:42px;background:#258bff22;color:#279dff;border-radius:12px;font-size:23px}
+.cat .name{margin:0;font-size:14px}.cat .picked{margin:2px 0 0;font-size:12px}.cat .arrow{grid-column:3;grid-row:1/3;color:#279dff;font-size:22px}
+.cat.selected,body.dark .cat.selected{border-color:#42b99a!important}.cat.selected .sym{color:#42b99a;background:#42b99a22}
+.buildtabs{display:flex;gap:6px;margin:12px 0}.buildtabs button{flex:1;padding:11px 4px;font-size:12px}.buildtabs button.active{background:#197ce5!important;color:white!important;border-color:#197ce5!important}
+#home .summary{margin:12px 0;padding:14px}.total strong{color:#ff9b4b}.slot{padding:9px!important}.slot .sname{font-size:12px}
+.budgetdock{position:fixed;bottom:0;left:0;right:0;z-index:12;background:#101e30;color:white;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;border-top:1px solid #365579;gap:10px}
+.budgetdock strong{display:block;font-size:19px;color:#ffab60}.budgetdock small{font-size:11px;color:#b6c9df}
+.result .productThumb{width:88px;height:88px;flex-basis:88px}.resultName{font-size:14px}.result .btn{background:#167de7}.result .stores{max-height:65px;overflow:auto}body.dark .stores,body.dark .checked,body.dark .good{color:#73dcb4}body.dark .warning{background:#302a20;color:#ffd69b;border-color:#715a36}body.dark .error{background:#39232c;color:#ffb3bf;border-color:#824657}
 </style></head><body><script>try{if(localStorage.getItem('setec_theme')==='dark')document.body.classList.add('dark')}catch(e){}</script>
-<header class="header"><div class="headrow"><button class="back" onclick="PcApp.close()">‹ Назад</button><div><div class="headname"><b>SETEC</b> · Состави PC</div><div class="sub">Конфигуратор на компоненти · каталог од Setec.mk</div></div></div></header>
+<header class="header"><div class="headrow"><button class="back" onclick="PcApp.close()">‹ Назад</button><div><div class="headname"><b>SETEC</b> · PC Studio</div><div class="sub">Конфигуратор на компоненти · каталог од Setec.mk</div></div></div></header>
 <main>
 <section id="home">
-  <div class="row wrap"><div class="title">Избери компоненти</div><span id="progress" class="small">0 / 8</span></div>
+  <div class="studio"><h2>Твојот следен PC</h2><p>Избери делови од каталогот и провери компатибилност.</p><div class="bar"><div class="fill" id="buildProgress"></div></div><span id="progress">0 / 8</span> компоненти</div><nav class="buildtabs"><button class="ghost active" id="tabParts" onclick="buildTab(0)">Компоненти</button><button class="ghost" id="tabReview" onclick="buildTab(1)">Конфигурација</button><button class="ghost" id="tabTools" onclick="buildTab(2)">Алатки</button></nav>
   <div class="categories" id="categories"></div>
-  <div class="summary"><b>🛠 PC алатки</b><p class="small">Избери алатка:</p><div class="row wrap" style="justify-content:flex-start"><button class="ghost" onclick="document.getElementById('ramSlots').scrollIntoView({behavior:'smooth'})">▤ RAM слотови</button><button class="ghost" onclick="document.getElementById('powerEstimate').scrollIntoView({behavior:'smooth'})">⚡ Напојување</button><button class="ghost" onclick="document.getElementById('gamingIdeas').scrollIntoView({behavior:'smooth'})">🎮 Gaming</button></div></div>
-  <div class="summary">
+  <div class="summary hidden" id="toolsMenu"><b>🛠 PC алатки</b><p class="small">Избери алатка:</p><div class="row wrap" style="justify-content:flex-start"><button class="ghost" onclick="document.getElementById('ramSlots').scrollIntoView({behavior:'smooth'})">▤ RAM слотови</button><button class="ghost" onclick="document.getElementById('powerEstimate').scrollIntoView({behavior:'smooth'})">⚡ Напојување</button><button class="ghost" onclick="document.getElementById('gamingIdeas').scrollIntoView({behavior:'smooth'})">🎮 Gaming</button></div></div>
+  <div class="summary hidden" id="buildReview">
     <div class="row"><b>Твоја конфигурација</b><button class="ghost" style="font-size:11px" onclick="copyBuild()">Копирај</button></div>
     <div id="selected"></div>
     <div class="row wrap" style="margin-top:13px"><div class="total">Клуб: <strong id="clubTotal">0 ден.</strong></div><div class="total">Редовна: <strong id="regularTotal">0 ден.</strong></div></div>
@@ -79,7 +95,7 @@ body.dark .primary,body.dark .cta{background:linear-gradient(115deg,#1479e8,#28b
     <div id="gamingIdeas" aria-live="polite"></div>
     <div id="sharedStore" class="small"></div>
   </div>
-  <div class="foot">Се прикажуваат само производи со потврдена наведена локација во официјалното мени „Провери Достапност“. Ако Setec не дозволи проверка, производот останува скриен, без да се претпоставува дека го нема. Податоците може да се променат.</div>
+  <div class="budgetdock"><div><small>Вкупна клуб цена</small><strong id="dockTotal">0 ден.</strong></div><button class="btn" onclick="buildTab(1)">Преглед ›</button></div><div class="foot">Се прикажуваат само производи со потврдена наведена локација во официјалното мени „Провери Достапност“. Ако Setec не дозволи проверка, производот останува скриен, без да се претпоставува дека го нема. Податоците може да се променат.</div>
 </section>
 <section id="categoryPage" class="hidden">
  <div class="row"><button class="ghost" onclick="goHome()">← Назад кон деловите</button><span id="catCount" class="small"></span></div>
@@ -274,6 +290,9 @@ function getDdr(p,id){
  }
  return '';
 }
+// Compare explicitly named form factors; unknown size must not be reported as compatible.
+function boardFormFactor(p){const n=String(p?.name||'').toUpperCase();if(/\b(?:E[ -]?ATX|EATX)\b/.test(n))return 4;if(/\b(?:MICRO[ -]?ATX|M[ -]?ATX|MATX|UATX)\b/.test(n))return 2;if(/\b(?:MINI[ -]?ITX|M[ -]?ITX)\b/.test(n))return 1;if(/\bATX\b/.test(n))return 3;return 0}
+function caseMaxFormFactor(p){const n=String(p?.name||'').toUpperCase();if(/\b(?:E[ -]?ATX|EATX)\b/.test(n))return 4;if(/\b(?:ATX|MID[ -]?TOWER|FULL[ -]?TOWER)\b/.test(n))return 3;if(/\b(?:MICRO[ -]?ATX|M[ -]?ATX|MATX)\b/.test(n))return 2;if(/\b(?:MINI[ -]?ITX|M[ -]?ITX)\b/.test(n))return 1;return 0}
 function compatibility(next,p){
  const draft={...chosen,[next]:p},issues=[],notes=[];
  for(const id of slots){if(draft[id]&&!builderPart(draft[id],id))issues.push('Избраниот дел во '+labelFor(id)+' не одговара на категоријата.');}
@@ -281,8 +300,8 @@ function compatibility(next,p){
  if(draft.ram){const fmt=ramFormFactor(draft.ram);if(fmt==='SO-DIMM')issues.push('SO-DIMM е меморија за лаптоп и не одговара во стандардна desktop DIMM матична плоча.');else if(!fmt)notes.push('RAM: форматот DIMM не е потврден; провери ја спецификацијата на производот.');}
  if(draft.board&&draft.cpu){const a=getSocket(draft.board,'board'),b=getSocket(draft.cpu,'cpu');if(a&&b&&a!==b)issues.push('Процесорот има сокет '+b+', а матичната плоча '+a+'.');else if(!a||!b)notes.push('CPU/матична: сокетот не е целосно потврден.')}
  if(draft.board&&draft.ram){const a=getDdr(draft.board,'board'),b=getDdr(draft.ram,'ram');if(a&&b&&a!==b)issues.push('RAM е '+b+', а матичната плоча бара '+a+'.');else if(!a||!b)notes.push('RAM/матична: провери го поддржаниот DDR тип.')}
- if(draft.cpu&&draft.cooler){const a=getSocket(draft.cpu,'cpu'),t=fullText(draft.cooler);const explicit=t.match(/\bAM[45]\b|\bLGA[\s-]?(?:1700|1851|1200)\b/g)||[];if(a&&explicit.length&&!explicit.some(x=>x.replace(/[\s-]/g,'')===a))notes.push('Ладилник: провери дали има монтажен комплет за '+a+'.')}
- if(draft.board&&draft.case){const b=fullText(draft.board),c=fullText(draft.case);if(/\b(?:ATX)\b/.test(b)&&!/(M.ATX|MICRO.ATX)/.test(b)&&/\b(?:ONLY\s*M.ATX|MICRO.ATX\s*ONLY)\b/.test(c))issues.push('ATX матичната не собира во куќиште само за mATX.');else notes.push('Провери големина на матична плоча и куќиште.')}
+ if(draft.cpu&&draft.cooler){const a=getSocket(draft.cpu,'cpu'),t=fullText(draft.cooler);const explicit=t.match(/\bAM[45]\b|\bLGA[\s-]?(?:1700|1851|1200)\b/g)||[];if(a&&explicit.length&&!explicit.some(x=>x.replace(/[\s-]/g,'')===a))issues.push('Ладилникот наведува други сокети, но не и '+a+'. Провери официјална поддршка пред избор.')}
+ if(draft.board&&draft.case){const b=boardFormFactor(draft.board),c=caseMaxFormFactor(draft.case);if(b&&c&&b>c)issues.push('Матичната плоча е поголема од поддржаниот формат на куќиштето.');else if(!b||!c)notes.push('Провери големина на матична плоча и куќиште.')}
  if(draft.gpu&&draft.case)notes.push('Провери должина на графичката и просторот во куќиштето.');
  if(draft.psu&&draft.gpu)notes.push('Провери ги препорачаните W и PCIe конектори за графичката.');
  if(draft.storage&&draft.board)notes.push('Провери M.2/SATA приклучоци на матичната плоча.');
@@ -474,14 +493,15 @@ function renderGaming(){
  out.appendChild(card);
 }
 
+function buildTab(n){$('categories').classList.toggle('hidden',n!==0);$('buildReview').classList.toggle('hidden',n===0);$('toolsMenu').classList.toggle('hidden',n!==2);['tabParts','tabReview','tabTools'].forEach((id,i)=>$(id).classList.toggle('active',i===n));window.scrollTo(0,0)}
 function rebuild(){
  const grid=$('categories');grid.replaceChildren();
- for(const c of CATS){const p=chosen[c.id];const b=el('button','cat'+(p?' selected':''));b.appendChild(el('div','sym',c.icon));b.appendChild(el('div','name',c.label));b.appendChild(el('div','picked',p?p.name:'+ Избери компонента'));b.onclick=()=>openCategory(c.id);grid.appendChild(b)}
- const n=slots.filter(x=>!!chosen[x]).length;$('progress').textContent=n+' / '+slots.length;
+ for(const c of CATS){const p=chosen[c.id];const b=el('button','cat'+(p?' selected':''));b.appendChild(el('div','sym',c.icon));b.appendChild(el('div','name',c.label));b.appendChild(el('div','picked',p?p.name:'+ Избери компонента'));b.appendChild(el('div','arrow',p?'✓':'›'));b.onclick=()=>openCategory(c.id);grid.appendChild(b)}
+ const n=slots.filter(x=>!!chosen[x]).length;$('progress').textContent=n+' / '+slots.length;$('buildProgress').style.width=(100*n/slots.length)+'%';
  const host=$('selected');host.replaceChildren();for(const id of slots){const p=chosen[id];if(!p)continue;const row=el('div','slot');const l=el('span','sname',labelFor(id)+': '+p.name+(p.sku?' · Setec шифра: '+p.sku:''));const x=el('button','','×');x.setAttribute('aria-label','Отстрани '+labelFor(id));x.onclick=()=>{delete chosen[id];if(id==='ram')ramQuantity=1;persist();rebuild()};row.append(productThumb(p,true),l);if(id==='ram'){const quantity=el('select','');quantity.setAttribute('aria-label','Количина RAM модули');for(let k=1;k<=8;k++){const option=document.createElement('option');option.value=String(k);option.textContent=k+'×';quantity.appendChild(option)}quantity.value=String(ramQuantity);quantity.onchange=()=>setRamQuantity(quantity.value);row.appendChild(quantity)}row.appendChild(x);host.appendChild(row)}
  let c=0,r=0,haveClub=0,haveRegular=0;
  for(const id of slots){const p=chosen[id];if(!p)continue;const v=cash(p.clubPrice),w=cash(p.regularPrice),qty=id==='ram'?ramQuantity:1;if(v!==null){c+=v*qty;haveClub++}if(w!==null){r+=w*qty;haveRegular++}}
- $('clubTotal').textContent=money(c);$('regularTotal').textContent=money(r);
+ $('clubTotal').textContent=money(c);$('dockTotal').textContent=money(c);$('regularTotal').textContent=money(r);
  $('priceNote').textContent=(n&& (haveClub<n||haveRegular<n))?'Внимание: ова е нецелосен збир. Недостасуваат проверени цени за некои избрани делови.':(!n?'Избери компоненти за да ја видиш вкупната цена.':'Збир на '+n+' избрани производи; цените може да се променат.');
  const check=compatibility('',null),area=$('compatibility');area.replaceChildren();
  if(check.issues.length)area.appendChild(el('div','error','НЕСООДВЕТНО: '+check.issues.join(' ')));
