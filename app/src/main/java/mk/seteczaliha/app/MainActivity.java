@@ -181,12 +181,13 @@ public final class MainActivity extends ComponentActivity {
         // Dedicated secondary merchant browser for bulk SKU name lookups.
         // Never navigates the original single-product merchant WebView.
         batchMerchant = new WebView(this);
-        batchMerchant.setAlpha(0.01f);
+        batchMerchant.setAlpha(1f);
         batchMerchant.setClickable(false);
         WebSettings batchSettings = batchMerchant.getSettings();
         batchSettings.setJavaScriptEnabled(true);
         batchSettings.setDomStorageEnabled(true);
-        batchSettings.setLoadsImagesAutomatically(false);
+        batchSettings.setLoadsImagesAutomatically(true);
+        batchSettings.setOffscreenPreRaster(true);
         batchMerchant.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 batchMerchantLoaded = false;
@@ -1093,10 +1094,11 @@ public final class MainActivity extends ComponentActivity {
     private void startBatchLookup(String sku) {
         if (batchMerchant == null || sku == null || !sku.matches("[0-9]{4,8}")) return;
         batchCurrentSku = sku;
-        batchSerial++;
+        int serial = ++batchSerial;
         batchMerchantLoaded = false;
         batchMerchant.stopLoading();
-        batchMerchant.loadUrl(HOME);
+        batchMerchant.loadUrl("https://www.setec.mk/search-result?q="+android.net.Uri.encode(sku));
+        scheduleBatchResults(sku,serial);
     }
     private void submitBatchSearch(String sku, int serial, int attempt) {
         if (batchMerchant == null || serial != batchSerial || !sku.equals(batchCurrentSku)) return;
@@ -1122,13 +1124,14 @@ public final class MainActivity extends ComponentActivity {
         });
     }
     private void scheduleBatchResults(String sku, int serial) {
-        for (long delay : new long[]{900, 2000, 3500, 5700, 8500}) {
-            handler.postDelayed(() -> readBatchResults(sku, serial, delay == 8500), delay);
+        for (long delay : new long[]{900, 2000, 3500, 5700, 8500, 12000, 18000}) {
+            handler.postDelayed(() -> readBatchResults(sku, serial, delay == 18000), delay);
         }
     }
     private void readBatchResults(String sku, int serial, boolean finalRead) {
         if (batchMerchant == null || serial != batchSerial || !sku.equals(batchCurrentSku)) return;
-        String script = batchResultScript(sku);
+        if (!batchMerchantLoaded || batchMerchant.getUrl()==null || !sku.equals(Uri.parse(batchMerchant.getUrl()).getQueryParameter("q"))) { if(finalRead) deliverBatchResult(sku,serial,"[]"); return; }
+        String script = collectMoreResultScript(sku);
         batchMerchant.evaluateJavascript(script, encoded -> {
             if (serial != batchSerial || !sku.equals(batchCurrentSku)) return;
             String json = decodeJsString(encoded);
