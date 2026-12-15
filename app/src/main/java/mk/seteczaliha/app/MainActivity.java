@@ -467,6 +467,40 @@ public final class MainActivity extends ComponentActivity {
             // Even legacy calls must import products into the app, never open Setec pages.
             runOnUiThread(() -> startCategoryPage(url));
         }
+        @JavascriptInterface public void loadCatalogs() {
+            runOnUiThread(() -> {
+                final WebView reader=new WebView(MainActivity.this);
+                reader.getSettings().setJavaScriptEnabled(true);
+                reader.getSettings().setDomStorageEnabled(true);
+                reader.getSettings().setAllowFileAccess(false);
+                reader.getSettings().setAllowContentAccess(false);
+                final boolean[] done={false};
+                reader.setWebViewClient(new WebViewClient());
+                reader.loadUrl(HOME);
+                String script="(function(){let out=[];let seen=new Set();for(let a of document.querySelectorAll('a[href],iframe[src]')){try{let u=new URL(a.getAttribute('href')||a.getAttribute('src'),location.href);if(u.protocol!=='https:'||!/(^|\\\\.)fliphtml5\\\\.com$/.test(u.hostname)||seen.has(u.href))continue;seen.add(u.href);let im=a.querySelector('img');out.push({url:u.href,name:(a.innerText||a.title||im?.alt||'SETEC каталог').trim(),img:im?.src||''})}catch(e){}}return JSON.stringify(out)})()";
+                for(int delay:new int[]{2500,5000,9000,15000})handler.postDelayed(()->{
+                    if(done[0])return;
+                    reader.evaluateJavascript(script,value->{
+                        if(done[0])return;
+                        try{
+                            String raw=new JSONArray("["+value+"]").getString(0);
+                            if(new JSONArray(raw).length()>0||delay==15000){
+                                done[0]=true;
+                                js("window.catalogLoaded("+JSONObject.quote(raw)+");");
+                                reader.destroy();
+                            }
+                        }catch(Exception e){if(delay==15000){done[0]=true;js("window.catalogLoaded('[]');");reader.destroy();}}
+                    });
+                },delay);
+            });
+        }
+        @JavascriptInterface public void openCatalog(String url) {
+            runOnUiThread(()->{
+                Uri u=Uri.parse(url);String host=u.getHost();
+                if(!"https".equals(u.getScheme())||host==null||!(host.equals("fliphtml5.com")||host.endsWith(".fliphtml5.com")||host.equals("setec.mk")||host.equals("www.setec.mk")))return;
+                try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){Toast.makeText(MainActivity.this,"Каталогот не може да се отвори",Toast.LENGTH_SHORT).show();}
+            });
+        }
         @JavascriptInterface public void openOfficial(String url) {
             runOnUiThread(() -> {
                 if (safeProduct(url)) {
