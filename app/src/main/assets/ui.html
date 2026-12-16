@@ -1156,6 +1156,13 @@ function setStockLocation(value){
  if($('settingsLocation'))$('settingsLocation').value=value;
  renderStockLocations();
 }
+window.exactStock=null;
+window.onExactStock=function(url,raw){
+ if(!currentProduct||currentProduct.url!==url)return;
+ try{const d=JSON.parse(raw);if(!Array.isArray(d.rows)||!d.rows.length)return;
+ window.exactStock=d;window.verifiedStockStores=[...new Set(d.rows.filter(x=>x.quantity>0).map(x=>x.name))];renderStockLocations();
+ }catch(e){}
+};
 function renderStockLocations(){
  const status=$('godiStatus'),container=$('stockLocations'),label=$('stockLocationLabel');
  if(!status)return;
@@ -1167,6 +1174,22 @@ function renderStockLocations(){
  const selected=mode==='godi'?stores.filter(isGodi):mode==='warehouse'?stores.filter(isWarehouse):stores;
  const name=mode==='godi'?'Годи':mode==='warehouse'?'Главен магацин':'Сите локации';
  if(label)label.textContent='Достапност · '+name;
+ const exact=window.exactStock;
+ if(exact&&container){
+  const rows=exact.rows, chosen=mode==='godi'?rows.filter(x=>isGodi(x.name)):mode==='warehouse'?rows.filter(x=>isWarehouse(x.name)):rows;
+  container.replaceChildren();container.classList.remove('hidden');
+  if(Number.isFinite(exact.total))container.appendChild(elem('div','','Вкупна веб-залиха: '+exact.total+' пар.'));
+  for(const x of [...rows].sort((a,b)=>b.quantity-a.quantity)){
+   const row=elem('div','stockStoreItem',x.name+' · '+x.quantity+' пар.');
+   row.style.color=x.quantity===0?'#e65b5b':x.quantity===1?'#d99a38':'#23a65b';container.appendChild(row);
+  }
+  container.appendChild(elem('div','small','Според последната синхронизација на SETEC.'));
+  status.className='stockState';
+  const qty=mode==='all'?exact.total:chosen.length===1?chosen[0].quantity:null;
+  if(Number.isFinite(qty)){status.textContent=qty+' пар. · '+name;if(qty>0)status.classList.add('yes');}
+  else status.textContent='Непотврдена количина · '+name;
+  return;
+ }
  if(container){
   container.replaceChildren();
   container.classList.remove('hidden');
@@ -1187,14 +1210,14 @@ function renderStockLocations(){
 window.showStoreAvailability=function(raw){
  try{
   const data=JSON.parse(raw),stores=Array.isArray(data.stores)?data.stores:[];
-  window.verifiedStockStores=[...new Set(stores.filter(s=>typeof s==='string'&&s.length<100))];
+  if(!window.exactStock)window.verifiedStockStores=[...new Set(stores.filter(s=>typeof s==='string'&&s.length<100))];
   renderStockLocations();
   const item=offerItems.find(x=>currentProduct.sku&&x.sku===currentProduct.sku);
   if(item){item.stores=[...window.verifiedStockStores];item.img=safeImage(currentProduct.img)||item.img;item.url=currentProduct.url||item.url;offerSave();if(offerOpen)offerRender();}
  }catch(e){window.showGodiStatus('unknown')}
 };
 function renderSetecDescription(p){const desc=$('setecDescriptionText'),spec=$('setecSpecificationsText');if(!desc||!spec)return;const d=String(p?.officialDescription||'').trim(),s=String(p?.specifications||'').trim();desc.textContent=!p?'Се вчитува официјалниот опис…':d||'Нема достапен официјален опис на Setec.mk.';spec.textContent=s?'Карактеристики од SETEC:\n'+s:'';spec.classList.toggle('hidden',!s)}
-function openProduct(p){releaseUiOverlays();document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch(e){d.removeAttribute('open')}});closeProductImage();document.body.style.pointerEvents='';observeClubPrice(p);$('productQrBox').classList.add('hidden');$('productQrImage').removeAttribute('src');updateRecentProduct(p);document.body.classList.toggle('availabilityOnly',availabilityOnly);window.verifiedStockStores=[];renderStockLocations();$("dashboard").classList.add("hidden");manufacturerLink(p);currentProduct=p;renderSetecDescription(null);if($('labelDiscount'))$('labelDiscount').value='';if($('labelSpecs'))$('labelSpecs').value='';$('detail').classList.remove('hidden');$('resultsPanel').classList.add('hidden');$('status').classList.add('hidden');$('ptitle').textContent=p.name||'Производ';$('psku').textContent=p.sku?'Шифра: '+p.sku:(lastScannedSku&&lastQuery===lastScannedSku?'Скенирана шифра: '+lastScannedSku+' · непотврдена':'Ја вчитувам шифрата…');$('godiStatus').textContent='Непотврдено';$('godiStatus').className='stockState';setHero(p.img);renderProductPrices(p);renderWarranty(p);window.scrollTo(0,0);SetecApp.openProduct(p.url)}
+function openProduct(p){releaseUiOverlays();document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch(e){d.removeAttribute('open')}});closeProductImage();document.body.style.pointerEvents='';observeClubPrice(p);$('productQrBox').classList.add('hidden');$('productQrImage').removeAttribute('src');updateRecentProduct(p);document.body.classList.toggle('availabilityOnly',availabilityOnly);window.exactStock=null;window.verifiedStockStores=[];renderStockLocations();$("dashboard").classList.add("hidden");manufacturerLink(p);currentProduct=p;renderSetecDescription(null);if($('labelDiscount'))$('labelDiscount').value='';if($('labelSpecs'))$('labelSpecs').value='';$('detail').classList.remove('hidden');$('resultsPanel').classList.add('hidden');$('status').classList.add('hidden');$('ptitle').textContent=p.name||'Производ';$('psku').textContent=p.sku?'Шифра: '+p.sku:(lastScannedSku&&lastQuery===lastScannedSku?'Скенирана шифра: '+lastScannedSku+' · непотврдена':'Ја вчитувам шифрата…');$('godiStatus').textContent='Непотврдено';$('godiStatus').className='stockState';setHero(p.img);renderProductPrices(p);renderWarranty(p);window.scrollTo(0,0);SetecApp.openProduct(p.url)}
 let photoZoom=1,photoStartDist=0,photoStartZoom=1;
 function closeProductImage(){const v=$('imageViewer');v.classList.add('hidden');$('viewerPhoto').removeAttribute('src');document.body.style.overflow='';}
 function exportPriceLabel(kind,printNow=false){
