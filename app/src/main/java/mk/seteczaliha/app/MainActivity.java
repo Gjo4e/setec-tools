@@ -994,12 +994,59 @@ public final class MainActivity extends ComponentActivity {
         try { return new JSONArray("[" + encoded + "]").getString(0); }
         catch (Exception e) { return null; }
     }
+    private void fetchExactStock(String url) {
+        final String handle=Uri.parse(url).getLastPathSegment();
+        if(handle==null||handle.isEmpty())return;
+        final int serial=searchSerial;
+        new Thread(()->{
+            java.net.HttpURLConnection c=null;
+            try{
+                String endpoint="https://www.setec.mk/api/medusa/products-with-details-web?handle="+Uri.encode(handle);
+                c=(java.net.HttpURLConnection)new java.net.URL(endpoint).openConnection();
+                c.setConnectTimeout(10000);c.setReadTimeout(12000);c.setUseCaches(false);c.setInstanceFollowRedirects(false);
+                c.setRequestProperty("Accept","application/json");
+                c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");
+                if(c.getResponseCode()!=200)return;
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                try(java.io.InputStream in=c.getInputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>2000000)return;}}
+                JSONObject product=new JSONObject(out.toString("UTF-8")).getJSONObject("product");
+                if(!handle.equals(product.optString("handle")))return;
+                JSONArray variants=product.getJSONArray("variants");
+                if(variants.length()!=1)return;
+                JSONObject variant=variants.getJSONObject(0);
+                JSONArray inventory=variant.getJSONArray("inventory");
+                if(inventory.length()!=1)return;
+                JSONArray levels=inventory.getJSONObject(0).getJSONArray("location_levels");
+                JSONArray rows=new JSONArray();
+                for(int i=0;i<levels.length();i++){
+                    JSONObject level=levels.getJSONObject(i);
+                    Object quantity=level.opt("available_quantity");
+                    if(!(quantity instanceof Number))continue;
+                    double q=((Number)quantity).doubleValue();if(q<0||q!=Math.floor(q)||q>Integer.MAX_VALUE)continue;
+                    JSONArray locations=level.optJSONArray("stock_locations");if(locations==null)continue;
+                    for(int j=0;j<locations.length();j++){
+                        JSONArray channels=locations.getJSONObject(j).optJSONArray("sales_channels");if(channels==null)continue;
+                        for(int k=0;k<channels.length();k++){
+                            String name=channels.getJSONObject(k).optString("name").trim();
+                            if(!name.isEmpty())rows.put(new JSONObject().put("name",name).put("quantity",(int)q));
+                        }
+                    }
+                }
+                if(rows.length()==0)return;
+                JSONObject result=new JSONObject().put("rows",rows);
+                Object total=variant.opt("total_web_quantity");if(total instanceof Number&&((Number)total).doubleValue()>=0)result.put("total",total);
+                String raw=result.toString();
+                handler.post(()->{if(serial==searchSerial&&url.equals(productUrl))js("window.onExactStock("+JSONObject.quote(url)+","+JSONObject.quote(raw)+");");});
+            }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
+        }).start();
+    }
     private void loadProduct(String url) {
         if (!safeProduct(url)) return;
         productUrl = url;
         searchSerial++;
         availabilitySerial++;
         js("window.showProductLoading();");
+        fetchExactStock(url);
         merchant.loadUrl(url);
     }
     private void readProduct() {
