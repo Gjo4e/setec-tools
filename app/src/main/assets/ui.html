@@ -513,7 +513,7 @@ body.dark #dashboard .oneHome .oneCategories button svg{background:linear-gradie
 #dashboard .oneHome .oneFeatures:not(.homeStock){margin-top:12px}
 #dashboard .oneHome .oneQuick button:focus-visible,#dashboard .oneHome .oneCategories button:focus-visible,#dashboard .oneHome .oneFeatures button:focus-visible{outline:2px solid #62baff;outline-offset:2px}
 @media(max-width:350px){#dashboard .oneHome .oneQuick button{padding:9px;gap:7px;font-size:12px}#dashboard .oneHome .oneQuick button svg{width:25px;height:25px}#dashboard .oneHome .oneCategories button svg{width:42px;height:42px;padding:9px}}
-</style><style id="navIcons20261207">body nav.tabs .tab .navIcon{display:flex!important;align-items:center;justify-content:center;width:30px;height:30px;margin:0 0 4px!important;flex:none;color:inherit}body nav.tabs .tab .navIcon svg{display:block;width:25px;height:25px;overflow:visible}body.dark nav.tabs .tab .navIcon{color:#b8cce0}body.dark nav.tabs .tab.active .navIcon{color:#8ed1ff;filter:drop-shadow(0 1px 4px #258bff66)}body nav.tabs .tab{gap:3px!important}body nav.tabs .tab:active .navIcon{transform:scale(.93)}</style></head>
+</style><style id="navIcons20261207">body nav.tabs .tab .navIcon{display:flex!important;align-items:center;justify-content:center;width:30px;height:30px;margin:0 0 4px!important;flex:none;color:inherit}body nav.tabs .tab .navIcon svg{display:block;width:25px;height:25px;overflow:visible}body.dark nav.tabs .tab .navIcon{color:#b8cce0}body.dark nav.tabs .tab.active .navIcon{color:#8ed1ff;filter:drop-shadow(0 1px 4px #258bff66)}body nav.tabs .tab{gap:3px!important}body nav.tabs .tab:active .navIcon{transform:scale(.93)}</style><style>body #detail .stockState{white-space:normal!important;overflow-wrap:anywhere;min-width:0;max-width:100%;flex-shrink:1;text-align:right}body #detail .stockLabel{min-width:0;overflow-wrap:anywhere}</style></head>
 <body><header class="head"><div class="brand"><svg class="setecS" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sGlow" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#7bd6ff"/><stop offset=".52" stop-color="#258dff"/><stop offset="1" stop-color="#2551db"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="17" fill="#102744" stroke="#397dc7" stroke-width="1.5"/><path d="M46 18c-7-6-21-6-28 1-7 7-4 15 7 17l12 2c9 2 8 9 0 11-8 2-17 0-23-5" fill="none" stroke="url(#sGlow)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 12l5 4-6 6M19 50l-5-4 6-6" fill="none" stroke="#9ce8ff" stroke-width="2.5" stroke-linecap="round"/></svg><span class="brandText">Setec <span class="brandTools">Tools</span></span></div><p class="notOfficial">Неофицијална алатка за SETEC производи</p></header>
 
 <main class="wrap">
@@ -1186,9 +1186,12 @@ function renderStockLocations(){
   }
   container.appendChild(elem('div','small','Според последната синхронизација на SETEC.'));
   status.className='stockState';
-  const qty=mode==='all'?exact.total:chosen.length===1?chosen[0].quantity:null;
-  if(Number.isFinite(qty)){status.textContent=qty+' пар. · '+name;if(qty>0)status.classList.add('yes');}
-  else status.textContent='Непотврдена количина · '+name;
+  const fallback=mode!=='all'&&chosen.length===0;
+  const qty=mode==='all'||fallback?exact.total:chosen.reduce((sum,x)=>sum+x.quantity,0);
+  const displayName=fallback||mode==='all'?'Веб-залиха':name;
+  if(label)label.textContent='Достапност · '+displayName;
+  if(Number.isFinite(qty)){status.textContent=qty+' пар.';status.classList.add(qty>0?'yes':'no');}
+  else status.textContent='Непотврдено';
   return;
  }
  if(container){
