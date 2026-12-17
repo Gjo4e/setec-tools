@@ -10,10 +10,10 @@ import static org.junit.Assert.assertTrue;
 /** Regression: on-screen back must restore the category, not reset the scanner. */
 public class CategoryDetailBackNavigationTest {
     private static String source(String relative) throws Exception {
-        Path inModule = Path.of("src/main/" + relative);
-        Path fromRoot = Path.of("app/src/main/" + relative);
+        Path inModule = java.nio.file.Paths.get("src/main/" + relative);
+        Path fromRoot = java.nio.file.Paths.get("app/src/main/" + relative);
         Path file = Files.exists(inModule) ? inModule : fromRoot;
-        return Files.readString(file, StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
     }
 
     @Test public void detailHeaderUsesCategoryAwareBack() throws Exception {
