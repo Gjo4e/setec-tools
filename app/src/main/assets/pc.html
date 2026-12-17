@@ -77,6 +77,25 @@ main{padding:14px 14px 90px}
 .budgetdock strong{display:block;font-size:19px;color:#ffab60}.budgetdock small{font-size:11px;color:#b6c9df}
 .result .productThumb{width:88px;height:88px;flex-basis:88px}.resultName{font-size:14px}.result .btn{background:#167de7}.result .stores{max-height:65px;overflow:auto}body.dark .stores,body.dark .checked,body.dark .good{color:#73dcb4}body.dark .warning{background:#302a20;color:#ffd69b;border-color:#715a36}body.dark .error{background:#39232c;color:#ffb3bf;border-color:#824657}
 #selected .sname{display:flex;flex-direction:column;gap:4px;line-height:1.35}#selected .sname strong{font-size:12px}#selected .sname small{font-size:11px;font-weight:500;color:var(--muted);overflow-wrap:anywhere}
+
+body:not(.dark){--bg:#f0f5fb;--ink:#172c44;--muted:#526a83;--line:#d3e0ee}
+body:not(.dark) .header{background:#e2eefc!important;border-color:#c5d9ef!important}
+body:not(.dark) .header .back{background:#fff!important;color:#175a98!important;border-color:#c5d9ef!important}
+body:not(.dark) .header .headname{color:#173653}
+body:not(.dark) .header .headname b{color:#1267b8!important}
+body:not(.dark) .header .sub{color:#49627d!important}
+body:not(.dark) .studio{background:linear-gradient(135deg,#e0efff,#f0ecff);color:#173653;border-color:#c5d9ef}
+body:not(.dark) .studio p{color:#49627d}
+body:not(.dark) .studio .bar{background:#c7d9ee}
+body:not(.dark) .studio .fill{background:#1267b8}
+body:not(.dark) .cat{background:#fff!important;color:#172c44}
+body:not(.dark) .cat.selected{background:#edf9f4!important;border-color:#65b69b!important}
+body:not(.dark) .cat .sym,body:not(.dark) .cat .arrow{color:#1267b8}
+body:not(.dark) .cat.selected .sym{color:#08744f}
+body:not(.dark) .budgetdock{background:#fff;color:#173653;border-color:#c5d9ef;box-shadow:0 -4px 16px #163c6810}
+body:not(.dark) .budgetdock small{color:#49627d}
+body:not(.dark) .budgetdock strong,body:not(.dark) .total strong{color:#125fa8}
+body:not(.dark) .btn{background:#1267b8}
 </style></head><body><script>try{if(localStorage.getItem('setec_theme')==='dark')document.body.classList.add('dark')}catch(e){}</script>
 <header class="header"><div class="headrow"><button class="back" onclick="PcApp.close()">‹ Назад</button><div><div class="headname"><b>SETEC</b> · PC Studio</div><div class="sub">Конфигуратор на компоненти · каталог од Setec.mk</div></div></div></header>
 <main>

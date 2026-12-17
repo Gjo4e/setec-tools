@@ -149,9 +149,10 @@ public final class CompareModelsActivity extends ComponentActivity {
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        darkMode=true;
-        INK=0xFFEAF5FF;
-        getWindow().setStatusBarColor(0xFF0B1423);
+        darkMode=getSharedPreferences("setec_preferences",MODE_PRIVATE).getBoolean("dark_theme",false);
+        INK=theme(0xFF172C44,0xFFEAF5FF);
+        getWindow().setStatusBarColor(theme(0xFFE2EEFC,0xFF0B1423));
+        if(!darkMode)getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         getWindow().setNavigationBarColor(Color.BLACK);
         skuScanner=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),result->{
             if(result.getResultCode()!=RESULT_OK||result.getData()==null)return;
@@ -175,7 +176,7 @@ public final class CompareModelsActivity extends ComponentActivity {
 
         LinearLayout screen=new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackgroundColor(0xFF080D14);
+        screen.setBackgroundColor(theme(0xFFF0F5FB,0xFF080D14));
         setContentView(screen);
         screenRoot=screen;
 
@@ -183,7 +184,7 @@ public final class CompareModelsActivity extends ComponentActivity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(14),dp(20),dp(14),dp(19));
-        header.setBackground(gradient(0xFF101F35,0xFF0A121F,0xFF2B5B86,18));
+        header.setBackground(gradient(theme(0xFFE2EEFC,0xFF101F35),theme(0xFFF4F8FD,0xFF0A121F),theme(0xFFC5D9EF,0xFF2B5B86),18));
         screen.addView(header,new LinearLayout.LayoutParams(-1,-2));
         Button back=button("‹",0xFF1A3550);
         back.setTextSize(25);
@@ -194,10 +195,10 @@ public final class CompareModelsActivity extends ComponentActivity {
         LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(0,-2,1);
         tl.leftMargin=dp(14);
         header.addView(titles,tl);
-        titles.addView(text("Setec Tools",11,true,0xFF55BFFF));
-        TextView title=text("AI Спореди производи",21,true,Color.WHITE);
+        titles.addView(text("Setec Tools",11,true,theme(0xFF1267B8,0xFF55BFFF)));
+        TextView title=text("AI Спореди производи",21,true,theme(0xFF172C44,Color.WHITE));
         titles.addView(title);
-        titles.addView(text("Два производи · една јасна споредба",12,false,0xFFAAC0D7));
+        titles.addView(text("Два производи · една јасна споредба",12,false,theme(0xFF49627D,0xFFAAC0D7)));
 
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
@@ -207,10 +208,10 @@ public final class CompareModelsActivity extends ComponentActivity {
         content.setPadding(dp(14),dp(18),dp(14),dp(45));
         scroll.addView(content);
 
-        TextView intro=text("Скенирај или внеси SETEC шифра. Производот автоматски се проверува на Setec.mk и се додава во споредбата.",13,false,0xFFB6C8DC);
+        TextView intro=text("Скенирај или внеси SETEC шифра. Производот автоматски се проверува на Setec.mk и се додава во споредбата.",13,false,theme(0xFF49627D,0xFFB6C8DC));
         intro.setLineSpacing(dp(3),1f);
         selection=new LinearLayout(this);selection.setOrientation(LinearLayout.VERTICAL);content.addView(selection);
-        selection.addView(text("1  Избери производи       2  Резултат",12,true,0xFF58BFFF));
+        selection.addView(text("1  Избери производи       2  Резултат",12,true,theme(0xFF1267B8,0xFF58BFFF)));
         LinearLayout pair=new LinearLayout(this);pair.setOrientation(LinearLayout.HORIZONTAL);selection.addView(pair);
 
         for(int i=0;i<2;i++){
@@ -218,16 +219,16 @@ public final class CompareModelsActivity extends ComponentActivity {
             LinearLayout panel=new LinearLayout(this);
             panel.setOrientation(LinearLayout.VERTICAL);
             panel.setPadding(dp(15),dp(16),dp(15),dp(16));
-            panel.setBackground(gradient(i==0?0xFF12374E:0xFF252443,0xFF111D2B,i==0?0xFF1D7298:0xFF514C88,16));
+            panel.setBackground(gradient(i==0?theme(0xFFE6F3FF,0xFF12374E):theme(0xFFF0ECFF,0xFF252443),theme(0xFFFFFFFF,0xFF111D2B),i==0?theme(0xFFB4D7ED,0xFF1D7298):theme(0xFFC9BDEB,0xFF514C88),16));
             LinearLayout.LayoutParams panelParams=new LinearLayout.LayoutParams(-1,-2);
             panelParams.topMargin=dp(i==0?16:12);
             panelParams.width=0;panelParams.weight=1;panelParams.leftMargin=dp(i==0?0:6);pair.addView(panel,panelParams);
             photos[i]=new android.widget.ImageView(this);photos[i].setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);panel.addView(photos[i],new LinearLayout.LayoutParams(-1,dp(105)));
-            cards[i]=text("Избери производ",13,true,Color.WHITE);panel.addView(cards[i]);stocks[i]=text("",11,false,0xFF78D9B4);panel.addView(stocks[i]);stocks[i].setOnClickListener(v->showStores(products[slot]));
+            cards[i]=text("Избери производ",13,true,theme(0xFF172C44,Color.WHITE));panel.addView(cards[i]);stocks[i]=text("",11,false,theme(0xFF08744F,0xFF78D9B4));panel.addView(stocks[i]);stocks[i].setOnClickListener(v->showStores(products[slot]));
             Button remove=button("× Отстрани",0xFF26334A);panel.addView(remove);remove.setOnClickListener(v->{lookupSerial[slot]++;products[slot]=null;skuInputs[slot].setText("");render();});
-            TextView slotTitle=text(i==0?"01  ПРВ ПРОИЗВОД":"02  ВТОР ПРОИЗВОД",12,true,i==0?0xFF36C5FF:0xFFAA9AFF);
+            TextView slotTitle=text(i==0?"01  ПРВ ПРОИЗВОД":"02  ВТОР ПРОИЗВОД",12,true,i==0?theme(0xFF1267B8,0xFF36C5FF):theme(0xFF6246A8,0xFFAA9AFF));
             panel.addView(slotTitle);
-            TextView sub=text("Скенирај или напиши шифра од 4–8 цифри",12,false,0xFFACBED2);
+            TextView sub=text("Скенирај или напиши шифра од 4–8 цифри",12,false,theme(0xFF49627D,0xFFACBED2));
             LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(7);
             panel.addView(sub,sp);
             LinearLayout entry=new LinearLayout(this);
@@ -239,14 +240,14 @@ public final class CompareModelsActivity extends ComponentActivity {
             input.setSingleLine(true);
             input.setTextSize(16);
             input.setTypeface(null,Typeface.BOLD);
-            input.setTextColor(Color.WHITE);
-            input.setHintTextColor(0xFF7792AA);
+            input.setTextColor(theme(0xFF172C44,Color.WHITE));
+            input.setHintTextColor(theme(0xFF526A83,0xFF7792AA));
             input.setHint("SETEC шифра");
             input.setInputType(InputType.TYPE_CLASS_NUMBER);
             input.setImeOptions(EditorInfo.IME_ACTION_DONE);
             input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
             input.setPadding(dp(13),0,dp(8),0);
-            input.setBackground(gradient(0xFF0B1827,0xFF0B1827,0xFF365979,11));
+            input.setBackground(gradient(theme(0xFFFFFFFF,0xFF0B1827),theme(0xFFFFFFFF,0xFF0B1827),theme(0xFFB9CEE3,0xFF365979),11));
             entry.addView(input,new LinearLayout.LayoutParams(-1,dp(48)));
             input.setOnEditorActionListener((v,action,event)->{
                 if(action==EditorInfo.IME_ACTION_DONE){lookupTypedSku(slot);return true;}return false;
@@ -270,7 +271,7 @@ public final class CompareModelsActivity extends ComponentActivity {
             manualButtons[i]=scan;
         }
 
-        overview=text("Внеси ја првата шифра за да започне проверката.",13,false,0xFFACBED2);
+        overview=text("Внеси ја првата шифра за да започне проверката.",13,false,theme(0xFF49627D,0xFFACBED2));
         overview.setPadding(dp(2),dp(20),dp(2),dp(8));
         selection.addView(overview);
         analyze=button("✦ AI Анализирај и спореди",0xFF087DE5);selection.addView(analyze,new LinearLayout.LayoutParams(-1,dp(56)));analyze.setOnClickListener(v->startAnalysis());Button config=button("AI поставки · API клуч",0xFF17283A);selection.addView(config);config.setOnClickListener(v->configureAi());
@@ -280,8 +281,8 @@ public final class CompareModelsActivity extends ComponentActivity {
         LinearLayout.LayoutParams ch=new LinearLayout.LayoutParams(-1,-2);ch.topMargin=dp(12);
         resultHeader=compareHeader;content.addView(compareHeader,ch);
         Button edit=button("‹ Измени производи",0xFF19354F);compareHeader.addView(edit);edit.setOnClickListener(v->{analysisSerial++;resultMode=false;render();});
-        compareHeader.addView(text("РЕЗУЛТАТИ ОД СПОРЕДБАТА",14,true,0xFF51B9FF));
-        compareHeader.addView(text("AI препорака и проверени цени",12,false,0xFF93A8BE));
+        compareHeader.addView(text("РЕЗУЛТАТИ ОД СПОРЕДБАТА",14,true,theme(0xFF1267B8,0xFF51B9FF)));
+        compareHeader.addView(text("AI препорака и проверени цени",12,false,theme(0xFF49627D,0xFF93A8BE)));
         
 
         table=new LinearLayout(this);
@@ -289,7 +290,7 @@ public final class CompareModelsActivity extends ComponentActivity {
         LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(14);
         content.addView(table,tp);
 
-        TextView note=text("Податоците се од Setec.mk. Ако некоја спецификација не е потврдена, нема да се измислува вредност.",12,false,0xFF91A8C0);
+        TextView note=text("Податоците се од Setec.mk. Ако некоја спецификација не е потврдена, нема да се измислува вредност.",12,false,theme(0xFF49627D,0xFF91A8C0));
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(20);
         content.addView(note,np);
         render();
@@ -473,8 +474,8 @@ public final class CompareModelsActivity extends ComponentActivity {
         LinearLayout models=new LinearLayout(this);models.setOrientation(LinearLayout.HORIZONTAL);table.addView(models);
         models.addView(resultCard(left),columnParams(false));models.addView(resultCard(right),columnParams(true));
         if(left==null||right==null)return;
-        aiResult=text(aiAnswer.isEmpty()?"✦ AI анализа · се вчитува…":aiAnswer,14,false,Color.WHITE);
-        aiResult.setPadding(dp(14),dp(15),dp(14),dp(15));aiResult.setLineSpacing(dp(3),1f);aiResult.setBackground(gradient(0xFF20204A,0xFF102338,0xFF7966DC,16));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(12);table.addView(aiResult,ap);
+        aiResult=text(aiAnswer.isEmpty()?"✦ AI анализа · се вчитува…":aiAnswer,14,false,theme(0xFF172C44,Color.WHITE));
+        aiResult.setPadding(dp(14),dp(15),dp(14),dp(15));aiResult.setLineSpacing(dp(3),1f);aiResult.setBackground(gradient(theme(0xFFF0ECFF,0xFF20204A),theme(0xFFF5F8FF,0xFF102338),0xFF7966DC,16));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(12);table.addView(aiResult,ap);
     }
 
     private String stockLabel(Product p){
@@ -484,7 +485,7 @@ public final class CompareModelsActivity extends ComponentActivity {
     }
     private void showStores(Product p){if(p!=null)new AlertDialog.Builder(this).setTitle("Достапност во SETEC").setMessage(p.stock.replace(", ","\n")).setPositiveButton("Затвори",null).show();}
     private LinearLayout resultCard(Product p){
-        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(10),dp(10),dp(10),dp(10));card.setBackground(gradient(0xFF17283D,0xFF101A29,0xFF314A68,14));
+        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(10),dp(10),dp(10),dp(10));card.setBackground(gradient(theme(0xFFFFFFFF,0xFF17283D),theme(0xFFF2F7FC,0xFF101A29),theme(0xFFD3E0EE,0xFF314A68),14));
         android.widget.ImageView img=new android.widget.ImageView(this);img.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);card.addView(img,new LinearLayout.LayoutParams(-1,dp(110)));loadPhoto(img,p);
         if(p!=null){card.addView(text(p.name,13,true,INK));card.addView(text(price(p.club.isEmpty()?p.regular:p.club),18,true,0xFFFFA04A));card.addView(text("Редовна: "+price(p.regular),11,false,0xFF9EB4CB));TextView stock=text(stockLabel(p),12,true,0xFF71D9AE);stock.setPadding(0,dp(8),0,dp(8));card.addView(stock);stock.setOnClickListener(v->showStores(p));}
         return card;
@@ -577,9 +578,9 @@ public final class CompareModelsActivity extends ComponentActivity {
         v.setPadding(dp(10),dp(12),dp(10),dp(12));
         v.setMinHeight(dp(135));
         GradientDrawable bg=new GradientDrawable();
-        bg.setColor(0xFF15283B);
+        bg.setColor(theme(0xFFEAF2FC,0xFF15283B));
         bg.setCornerRadius(dp(12));
-        bg.setStroke(dp(1),0xFF2C5575);
+        bg.setStroke(dp(1),theme(0xFFC5D9EF,0xFF2C5575));
         v.setBackground(bg);
         return v;
     }
@@ -589,7 +590,7 @@ public final class CompareModelsActivity extends ComponentActivity {
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(13),dp(13),dp(13),dp(13));
-        card.setBackground(gradient(0xFF15283B,0xFF101D2C,0xFF2C5575,12));
+        card.setBackground(gradient(theme(0xFFEAF2FC,0xFF15283B),theme(0xFFFFFFFF,0xFF101D2C),theme(0xFFC5D9EF,0xFF2C5575),12));
         card.addView(text("МОДЕЛ "+slot+(product==null?"":" · "+product.name),14,true,0xFF58C5FF));
         if(product==null){card.addView(text("Скенирај или внеси шифра.",12,false,0xFFE9F4FF));return card;}
         java.util.LinkedHashMap<String,java.util.LinkedHashMap<String,String>> groups=new java.util.LinkedHashMap<>();
@@ -679,7 +680,7 @@ public final class CompareModelsActivity extends ComponentActivity {
         tv.setMinHeight(dp(42));
         tv.setPadding(dp(8),dp(10),dp(8),dp(10));
         GradientDrawable background=new GradientDrawable();
-        background.setColor(different?0xFF163B4B:0xFF142335);
+        background.setColor(different?theme(0xFFDDF3F2,0xFF163B4B):theme(0xFFF2F7FC,0xFF142335));
         background.setCornerRadius(dp(10));
         background.setStroke(dp(1),different?0xFF16B8B1:0xFF2C4A65);
         tv.setBackground(background);
@@ -692,9 +693,9 @@ public final class CompareModelsActivity extends ComponentActivity {
         v.setGravity(Gravity.CENTER);
         v.setPadding(dp(7),dp(12),dp(7),dp(12));
         GradientDrawable bg=new GradientDrawable();
-        bg.setColor(0xFF15283B);
+        bg.setColor(theme(0xFFEAF2FC,0xFF15283B));
         bg.setCornerRadius(dp(11));
-        bg.setStroke(dp(1),0xFF2C5575);
+        bg.setStroke(dp(1),theme(0xFFC5D9EF,0xFF2C5575));
         v.setBackground(bg);
         return v;
     }
@@ -737,6 +738,7 @@ public final class CompareModelsActivity extends ComponentActivity {
         b.setTextSize(12);
         b.setTextColor(Color.WHITE);
         b.setTypeface(null,Typeface.BOLD);
+        if(!darkMode&&(bg==0xFF1A3550||bg==0xFF26334A||bg==0xFF19354F||bg==0xFFEAF2FC)){b.setTextColor(0xFF19466F);bg=0xFFE0ECFA;}
         b.setBackgroundTintList(ColorStateList.valueOf(bg));
         return b;
     }
