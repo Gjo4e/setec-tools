@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="mk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Состави PC — Setec Шифри</title>
+<title>PC Studio — Setec Шифри</title>
 <style>
 :root{--orange:#f5821e;--ink:#24242b;--muted:#717884;--line:#e3e5e9;--bg:#f8f9fb}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Roboto,Arial,sans-serif}button,input{font:inherit}button{cursor:pointer}.hidden{display:none!important}
@@ -103,6 +103,7 @@ main{padding:14px 14px 90px}
  <p class="small">Се отвора официјалната категорија од „Компјутери и Компјутерски Делови“ на Setec.mk. Полето подолу е само за дополнителен филтер по модел или бренд.</p>
  <form class="inputrow" onsubmit="event.preventDefault();runSearch(1)"><input type="search" id="term" placeholder="Бренд, модел или Setec шифра" autocomplete="off"><button class="btn" type="submit">Филтрирај</button></form>
  <div class="row wrap"><span id="searchStatus" class="small" aria-live="polite">Избери пребарување</span><span id="pageInfo" class="small"></span></div>
+ <div class="row wrap" style="margin:12px 0;align-items:center"><label for="sortPrice" class="small">Подреди според цена</label><select id="sortPrice" onchange="renderCandidates()" style="flex:1;min-width:160px"><option value="asc">Најевтини прво</option><option value="desc">Најскапи прво</option></select></div>
  <label class="small" style="display:flex;gap:7px;align-items:center;margin:10px 0"><input id="compatibleOnly" type="checkbox" onchange="renderCandidates()"> Скриј некомпатибилни делови (стандардно се прикажуваат сите)</label>
  <div class="bar"><div id="progressFill" class="fill"></div></div><div id="stockStatus" class="small" aria-live="polite"></div>
  <div id="results"></div>
@@ -568,7 +569,8 @@ window.pcCatalogError=msg=>retryPageOrStop(msg||'Setec не ја отвори к
 function renderCandidates(){
  const host=$('results');const fragment=document.createDocumentFragment();
  let shownCount=0, incompatibleCount=0;
- for(const item of catalogProducts){
+ const sorted=[...catalogProducts].sort((a,b)=>{const aa=verifiedMap.get(a.url)||a,bb=verifiedMap.get(b.url)||b;const x=cash(aa.clubPrice)??cash(aa.regularPrice),y=cash(bb.clubPrice)??cash(bb.regularPrice);if(x===null)return y===null?String(aa.name||'').localeCompare(String(bb.name||'')):1;if(y===null)return -1;return ($('sortPrice').value==='desc'?-1:1)*(x-y)||String(aa.name||'').localeCompare(String(bb.name||''));});
+ for(const item of sorted){
   const p=verifiedMap.get(item.url)||item;
   if(!builderPart(p,category))continue;
   const check=compatibility(category,p);
@@ -673,6 +675,6 @@ window.pcVerificationDone=()=>{
   $('stockStatus').textContent='Залихата не може да се потврди автоматски. Користи „Провери на Setec.mk“.';
  }
 };
-function copyBuild(){const a=['Setec Шифри · Состави PC'];for(const id of slots){const p=chosen[id];if(p)a.push(labelFor(id)+(id==='ram'?' ('+ramQuantity+'×)':'')+': '+p.name+' | Шифра: '+(p.sku||'?')+' | Клуб: '+(p.clubPrice||'?')+' ден. | Редовна: '+(p.regularPrice||'?')+' ден.')}a.push('Цените и залихите се според последната проверка на Setec.mk.');const text=a.join('\n');const temp=document.createElement('textarea');temp.value=text;document.body.appendChild(temp);temp.select();document.execCommand('copy');temp.remove();alert('Конфигурацијата е копирана.')}
+function copyBuild(){const a=['Setec Шифри · PC Studio'];for(const id of slots){const p=chosen[id];if(p)a.push(labelFor(id)+(id==='ram'?' ('+ramQuantity+'×)':'')+': '+p.name+' | Шифра: '+(p.sku||'?')+' | Клуб: '+(p.clubPrice||'?')+' ден. | Редовна: '+(p.regularPrice||'?')+' ден.')}a.push('Цените и залихите се според последната проверка на Setec.mk.');const text=a.join('\n');const temp=document.createElement('textarea');temp.value=text;document.body.appendChild(temp);temp.select();document.execCommand('copy');temp.remove();alert('Конфигурацијата е копирана.')}
 rebuild();
 </script></body></html>
