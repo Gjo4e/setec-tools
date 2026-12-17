@@ -29,13 +29,16 @@ jobs:
           with open(sys.argv[1]) as f:
               previous = json.load(f)
           old_version = str(previous["versionName"])
-          match = re.fullmatch(r"7\.(\d+)(?:\.(\d+))?", old_version)
+          match = re.fullmatch(r"(\d+)\.(\d+)(?:\.(\d+))?", old_version)
           if not match:
               raise ValueError("Unexpected published versionName: " + old_version)
-          minor = int(match.group(1))
-          # Preserve the minor number on transition, then increment patch per release.
-          patch = int(match.group(2)) + 1 if match.group(2) is not None else 0
-          version = f"7.{minor}.{patch}"
+          major, minor = int(match.group(1)), int(match.group(2))
+          patch = int(match.group(3) or 0)
+          # Start a clean public version series; preserve monotonic Android code.
+          if major < 8:
+              version = "8.0"
+          else:
+              version = f"{major}.{minor}.{patch + 1}"
           code = int(previous["versionCode"]) + 1
           with open(os.environ["GITHUB_ENV"], "a") as f:
               f.write(f"APP_VERSION={version}\nAPP_VERSION_CODE={code}\n")
