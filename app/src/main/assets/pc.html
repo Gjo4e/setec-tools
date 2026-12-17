@@ -76,6 +76,7 @@ main{padding:14px 14px 90px}
 .budgetdock{position:fixed;bottom:0;left:0;right:0;z-index:12;background:#101e30;color:white;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;border-top:1px solid #365579;gap:10px}
 .budgetdock strong{display:block;font-size:19px;color:#ffab60}.budgetdock small{font-size:11px;color:#b6c9df}
 .result .productThumb{width:88px;height:88px;flex-basis:88px}.resultName{font-size:14px}.result .btn{background:#167de7}.result .stores{max-height:65px;overflow:auto}body.dark .stores,body.dark .checked,body.dark .good{color:#73dcb4}body.dark .warning{background:#302a20;color:#ffd69b;border-color:#715a36}body.dark .error{background:#39232c;color:#ffb3bf;border-color:#824657}
+#selected .sname{display:flex;flex-direction:column;gap:4px;line-height:1.35}#selected .sname strong{font-size:12px}#selected .sname small{font-size:11px;font-weight:500;color:var(--muted);overflow-wrap:anywhere}
 </style></head><body><script>try{if(localStorage.getItem('setec_theme')==='dark')document.body.classList.add('dark')}catch(e){}</script>
 <header class="header"><div class="headrow"><button class="back" onclick="PcApp.close()">‹ Назад</button><div><div class="headname"><b>SETEC</b> · PC Studio</div><div class="sub">Конфигуратор на компоненти · каталог од Setec.mk</div></div></div></header>
 <main>
@@ -499,7 +500,12 @@ function rebuild(){
  const grid=$('categories');grid.replaceChildren();
  for(const c of CATS){const p=chosen[c.id];const b=el('button','cat'+(p?' selected':''));b.appendChild(el('div','sym',c.icon));b.appendChild(el('div','name',c.label));b.appendChild(el('div','picked',p?p.name:'+ Избери компонента'));b.appendChild(el('div','arrow',p?'✓':'›'));b.onclick=()=>openCategory(c.id);grid.appendChild(b)}
  const n=slots.filter(x=>!!chosen[x]).length;$('progress').textContent=n+' / '+slots.length;$('buildProgress').style.width=(100*n/slots.length)+'%';
- const host=$('selected');host.replaceChildren();for(const id of slots){const p=chosen[id];if(!p)continue;const row=el('div','slot');const l=el('span','sname',labelFor(id)+': '+p.name+(p.sku?' · Setec шифра: '+p.sku:''));const x=el('button','','×');x.setAttribute('aria-label','Отстрани '+labelFor(id));x.onclick=()=>{delete chosen[id];if(id==='ram')ramQuantity=1;persist();rebuild()};row.append(productThumb(p,true),l);if(id==='ram'){const quantity=el('select','');quantity.setAttribute('aria-label','Количина RAM модули');for(let k=1;k<=8;k++){const option=document.createElement('option');option.value=String(k);option.textContent=k+'×';quantity.appendChild(option)}quantity.value=String(ramQuantity);quantity.onchange=()=>setRamQuantity(quantity.value);row.appendChild(quantity)}row.appendChild(x);host.appendChild(row)}
+ const host=$('selected');host.replaceChildren();for(const id of slots){const p=chosen[id];if(!p)continue;const row=el('div','slot');const l=el('span','sname');
+ const title=el('strong','',labelFor(id)+': '+p.name);
+ const club=cash(p.clubPrice),regular=cash(p.regularPrice),stores=uniqueStores(p);
+ const cost=club!==null?'Клуб: '+money(club):regular!==null?'Редовна: '+money(regular):'Нема потврдена цена';
+ const availability=p.stockVerified===true&&stores.length?'Залиха: '+stores.join(' · '):'Залиха: непотврдена';
+ l.append(title,el('small','',cost+(p.sku?' · Шифра: '+p.sku:'')+' · '+availability));const x=el('button','','×');x.setAttribute('aria-label','Отстрани '+labelFor(id));x.onclick=()=>{delete chosen[id];if(id==='ram')ramQuantity=1;persist();rebuild()};row.append(productThumb(p,true),l);if(id==='ram'){const quantity=el('select','');quantity.setAttribute('aria-label','Количина RAM модули');for(let k=1;k<=8;k++){const option=document.createElement('option');option.value=String(k);option.textContent=k+'×';quantity.appendChild(option)}quantity.value=String(ramQuantity);quantity.onchange=()=>setRamQuantity(quantity.value);row.appendChild(quantity)}row.appendChild(x);host.appendChild(row)}
  let c=0,r=0,haveClub=0,haveRegular=0;
  for(const id of slots){const p=chosen[id];if(!p)continue;const v=cash(p.clubPrice),w=cash(p.regularPrice),qty=id==='ram'?ramQuantity:1;if(v!==null){c+=v*qty;haveClub++}if(w!==null){r+=w*qty;haveRegular++}}
  $('clubTotal').textContent=money(c);$('dockTotal').textContent=money(c);$('regularTotal').textContent=money(r);
