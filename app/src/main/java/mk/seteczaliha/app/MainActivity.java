@@ -285,7 +285,28 @@ public final class MainActivity extends ComponentActivity {
     private void js(String command) {
         if (ui != null) ui.evaluateJavascript(command, null);
     }
-    private final class UiBridge { 
+    private final class UiBridge {
+        @JavascriptInterface public void catalogPriceHistory(String key, int requestId) {
+            if (!key.equals("manifest") && !key.matches("[0-9]{1,20}")) return;
+            new Thread(()->{
+                String result="", error="";
+                java.net.HttpURLConnection connection=null;
+                try {
+                    String file=key.equals("manifest")?"manifest":(key.length()==1?key+"0":key.substring(0,2));
+                    connection=(java.net.HttpURLConnection)new java.net.URL("https://raw.githubusercontent.com/Gjo4e/setec-tools/main/price-history/data/"+file+".json").openConnection();
+                    connection.setConnectTimeout(12000);connection.setReadTimeout(20000);connection.setUseCaches(false);connection.setInstanceFollowRedirects(false);
+                    int status=connection.getResponseCode();
+                    if(status!=200)throw new java.io.IOException("HTTP "+status);
+                    java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                    try(java.io.InputStream in=connection.getInputStream()){byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>16000000)throw new java.io.IOException("Price data too large");}}
+                    JSONObject data=new JSONObject(out.toString("UTF-8"));
+                    result=key.equals("manifest")?data.toString():(data.optJSONArray(key)==null?"[]":data.getJSONArray(key).toString());
+                }catch(Exception e){error="Централната историја моментално не е достапна.";}finally{if(connection!=null)connection.disconnect();}
+                final String raw=result, message=error;
+                runOnUiThread(()->js("window.onCatalogPriceHistory("+requestId+","+JSONObject.quote(key)+","+JSONObject.quote(raw)+","+JSONObject.quote(message)+");"));
+            }).start();
+        }
+ 
         @JavascriptInterface public boolean aiHasKey(){try{return !aiReadKey().isEmpty();}catch(Exception e){return false;}}
         @JavascriptInterface public boolean aiSaveKey(String key){try{
             android.content.SharedPreferences prefs=getSharedPreferences("setec_ai",MODE_PRIVATE);
