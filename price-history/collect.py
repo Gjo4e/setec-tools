@@ -71,16 +71,24 @@ async def collect():
         categories=category_handles(await r.json())
         if not categories:raise RuntimeError('Empty category taxonomy')
         rows={}; missing=set(); seen=set(); handles={}
-        async def partition(filters,remaining):
+        async def partition(filters,remaining,leaf=None):
             first=await search(filters)
             total=first['totalHits']
             if total>=CAP:
-                if not remaining:raise RuntimeError('Index pagination ceiling: cannot certify full catalog')
+                if not remaining:
+                    # A category can itself exceed the index cap. Split on numeric price,
+                    # retaining a separate branch for missing values. Never publish a truncated scan.
+                    await split_price(filters,0,100000001)
+                    return
                 mid=max(1,len(remaining)//2)
                 group,rest=remaining[:mid],remaining[mid:]
                 expr='product_categories.handle IN '+json.dumps(group,ensure_ascii=False)
-                # Disjoint branches, including products with no matching category.
-                await partition(filters+['('+expr+')'],rest)
+                # Positive branch must keep its own categories available for subdivision.
+                # Negative branch excludes the group and retains the remaining categories.
+                if len(group)==1:
+                    await partition(filters+['('+expr+')'],[], group[0])
+                else:
+                    await partition(filters+['('+expr+')'],group)
                 await partition(filters+['NOT ('+expr+')'],rest)
                 return
             hits=list(first['hits'])
@@ -97,6 +105,20 @@ async def collect():
                 n=price(h)
                 if n is None:missing.add(code);continue
                 rows[code]=int(n);handles[code]=h.get('handle')
+        async def split_price(filters,lo,hi):
+            field='variants.calculated_price.calculated_amount'
+            # Price fields may not be filterable on the public index. Fail closed if rejected.
+            first=await search(filters)
+            if first['totalHits']<CAP:
+                await partition(filters,[])
+                return
+            if hi-lo<=1:
+                raise RuntimeError('An indivisible price partition exceeds the public index cap')
+            mid=(lo+hi)//2
+            expr=field+' < '+str(mid)
+            # NOT retains missing values in the opposite branch.
+            await split_price(filters+['('+expr+')'],lo,mid)
+            await split_price(filters+['NOT ('+expr+')'],mid,hi)
         await partition([],categories)
         if not rows:raise RuntimeError('No confirmed positive prices')
         # Verify the indexed price against explicitly labelled club prices on a distributed sample.
