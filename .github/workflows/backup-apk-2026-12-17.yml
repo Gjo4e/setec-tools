@@ -1,0 +1,25 @@
+name: Preserve 2026-12-17 pre-PC Studio APK backup
+on:
+  push:
+    branches: [backup-assets-2026-12-17]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  backup-apks:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy last verified pre-change Android APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          gh release download setec-tools-updates --repo Gjo4e/setec-tools --pattern 'Setec-Tools-1853-*.apk' --dir backup
+          test -s backup/Setec-Tools-1853-original.apk
+          test -s backup/Setec-Tools-1853-separate.apk
+          cp backup/Setec-Tools-1853-original.apk backup/BACKUP-12-17-2026-PRED-PC-STUDIO-original.apk
+          cp backup/Setec-Tools-1853-separate.apk backup/BACKUP-12-17-2026-PRED-PC-STUDIO-separate.apk
+          gh release upload setec-tools-updates backup/BACKUP-12-17-2026-PRED-PC-STUDIO-*.apk --repo Gjo4e/setec-tools --clobber
