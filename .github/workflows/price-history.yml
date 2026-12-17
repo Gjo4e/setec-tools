@@ -1,0 +1,38 @@
+name: Daily SETEC catalog price history
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'price-history/collect.py'
+      - '.github/workflows/price-history.yml'
+permissions:
+  contents: write
+concurrency:
+  group: setec-catalog-price-history
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python price-history/collect.py
+      - name: Publish complete snapshot atomically
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add price-history/data
+          if ! git diff --cached --quiet; then
+            git commit -m "Update daily catalog price history"
+            git push origin HEAD:main
+          fi
