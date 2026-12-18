@@ -408,7 +408,13 @@ public final class MainActivity extends ComponentActivity {
                             }
                         }catch(Exception ignored){/* retain the normal mask if the second pass fails */}
                     }
-                    if(!Double.isFinite(productMaskScore(src,chosen,w,h,whiteBackground)))return;
+                    double score=productMaskScore(src,chosen,w,h,whiteBackground);
+                    if(!Double.isFinite(score))return;
+                    if(whiteBackground){
+                        int[] refined=refineWhitePhotoFringe(src,chosen,w,h);
+                        double refinedScore=productMaskScore(src,refined,w,h,true);
+                        if(Double.isFinite(refinedScore)&&refinedScore>=score-0.012)chosen=refined;
+                    }
                     int l=w,r=-1,t=h,b=-1;
                     int[] result=new int[src.length];
                     for(int k=0;k<src.length;k++){
@@ -432,6 +438,47 @@ public final class MainActivity extends ComponentActivity {
                     if(inverted!=null)inverted.recycle();if(bitmap!=null)bitmap.recycle();
                 }
             },"ProductPhotoSegmentation").start();
+        }
+        // Refine only a narrow band of near-pure white studio matte, connected to
+        // the exterior of the AI mask. Never flood through actual product colors.
+        private int[] refineWhitePhotoFringe(int[] src,int[] alpha,int w,int h){
+            int n=src.length,limit=Math.max(2,Math.min(6,(int)Math.ceil(Math.max(w,h)*.005)));
+            int[] result=alpha.clone(),queue=new int[n];
+            byte[] distance=new byte[n];java.util.Arrays.fill(distance,(byte)-1);
+            int tail=0;
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                if(x!=0&&y!=0&&x!=w-1&&y!=h-1)continue;
+                int k=y*w+x;if(alpha[k]<22&&distance[k]<0){distance[k]=0;queue[tail++]=k;}
+            }
+            // First identify transparent pixels connected to the outer canvas.
+            for(int head=0;head<tail;head++){
+                int k=queue[head],x=k%w,y=k/w;
+                for(int d=0;d<4;d++){
+                    int nx=x+(d==0?1:d==1?-1:0),ny=y+(d==2?1:d==3?-1:0);
+                    if(nx<0||nx>=w||ny<0||ny>=h)continue;
+                    int nk=ny*w+nx;
+                    if(distance[nk]<0&&alpha[nk]<22){distance[nk]=0;queue[tail++]=nk;}
+                }
+            }
+            // Then advance only a few pixels into the mask, with a gradual feather.
+            for(int head=0;head<tail;head++){
+                int k=queue[head],depth=distance[k],x=k%w,y=k/w;
+                if(depth>=limit)continue;
+                for(int d=0;d<4;d++){
+                    int nx=x+(d==0?1:d==1?-1:0),ny=y+(d==2?1:d==3?-1:0);
+                    if(nx<0||nx>=w||ny<0||ny>=h)continue;
+                    int nk=ny*w+nx;if(distance[nk]>=0)continue;
+                    int p=src[nk],rr=(p>>16)&255,g=(p>>8)&255,b=p&255;
+                    int lo=Math.min(rr,Math.min(g,b)),hi=Math.max(rr,Math.max(g,b));
+                    if(lo<247||hi-lo>8)continue;
+                    int step=depth+1;distance[nk]=(byte)step;queue[tail++]=nk;
+                    double blend=step/(double)(limit+1),confidence=(lo-247)/8.0;
+                    // Pure white is removed most strongly at the outer edge; off-white remains.
+                    double keep=1-confidence*(1-blend*blend);
+                    result[nk]=(int)Math.round(alpha[nk]*keep);
+                }
+            }
+            return result;
         }
         private int[] productAlpha(com.google.mlkit.vision.segmentation.subject.SubjectSegmenter segmenter,android.graphics.Bitmap input)throws Exception{
             android.graphics.Bitmap mask=com.google.android.gms.tasks.Tasks.await(segmenter.process(com.google.mlkit.vision.common.InputImage.fromBitmap(input,0)),30,java.util.concurrent.TimeUnit.SECONDS).getForegroundBitmap();
