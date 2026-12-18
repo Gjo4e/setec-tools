@@ -18,8 +18,13 @@ public class CategoryDetailBackNavigationTest {
 
     @Test public void detailHeaderUsesCategoryAwareBack() throws Exception {
         String html = source("assets/ui.html");
+        int start = html.indexOf("<section id=\"detail\"");
+        int trail = html.indexOf("<nav id=\"productTrail\"", start);
+        int header = html.indexOf("<div class=\"rescanActions\">", start);
+        assertTrue("Product category links must precede the detail header",
+            start >= 0 && start < trail && trail < header && header < html.indexOf("</section>", start));
         assertTrue("Details header must use category-aware navigation",
-            html.contains("<section id=\"detail\" class=\"hidden\"><div class=\"rescanActions\"><button type=\"button\" class=\"back\" onclick=\"backToResults()\" aria-label=\"Назад\">‹</button>"));
+            html.substring(header).startsWith("<div class=\"rescanActions\"><button type=\"button\" class=\"back\" onclick=\"backToResults()\" aria-label=\"Назад\">‹</button>"));
         assertTrue("Category-origin product must remember its position",
             html.contains("categoryProductReturn={scroll}"));
         assertTrue("Back handler must restore the original category",
