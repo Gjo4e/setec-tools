@@ -1416,6 +1416,20 @@ public final class MainActivity extends ComponentActivity {
                 try(java.io.InputStream in=c.getInputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>2000000)return;}}
                 JSONObject product=new JSONObject(out.toString("UTF-8")).getJSONObject("product");
                 if(!handle.equals(product.optString("handle")))return;
+                // The category trail is independent of variant count and stock availability.
+                JSONArray categories=product.optJSONArray("categories");
+                if(categories!=null&&categories.length()>0){
+                    JSONArray trail=new JSONArray();
+                    for(int i=0;i<categories.length();i++){
+                        JSONObject cat=categories.optJSONObject(i);if(cat==null)continue;
+                        String slug=cat.optString("handle","").trim(),name=cat.optString("name","").trim();
+                        if(!name.isEmpty()&&slug.matches("[-a-zA-Z0-9_.%]+"))
+                            trail.put(new JSONObject().put("name",name).put("handle",slug));
+                    }
+                    final String trailJson=trail.toString();
+                    handler.post(()->{if(serial==searchSerial&&url.equals(productUrl))
+                        js("window.onProductTrail&&window.onProductTrail("+JSONObject.quote(url)+",JSON.parse("+JSONObject.quote(trailJson)+"));");});
+                }
                 JSONArray variants=product.getJSONArray("variants");
                 if(variants.length()!=1)return;
                 JSONObject variant=variants.getJSONObject(0);
