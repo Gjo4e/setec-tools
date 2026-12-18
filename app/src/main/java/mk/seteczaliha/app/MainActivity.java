@@ -410,18 +410,24 @@ public final class MainActivity extends ComponentActivity {
                     }
                     double score=productMaskScore(src,chosen,w,h,whiteBackground);
                     if(!Double.isFinite(score))return;
-                    if(whiteBackground){
-                        int[] refined=refineWhitePhotoFringe(src,chosen,w,h);
-                        double refinedScore=productMaskScore(src,refined,w,h,true);
-                        if(Double.isFinite(refinedScore)&&refinedScore>=score-0.012)chosen=refined;
-                    }
+                    int[] aligned=alignProductMatte(src,chosen,w,h,whiteBackground);
+                    double alignedScore=productMaskScore(src,aligned,w,h,whiteBackground);
+                    if(Double.isFinite(alignedScore)&&alignedScore>=score-0.025)chosen=aligned;
                     int l=w,r=-1,t=h,b=-1;
                     int[] result=new int[src.length];
                     for(int k=0;k<src.length;k++){
                         int p=src[k],a=Math.min(p>>>24,chosen[k]);
                         if(a<18)continue;
-                        // Original RGB, not the inverted model input. Preserve white products and color.
-                        result[k]=(a<<24)|(p&0x00ffffff);
+                        // Use original RGB. Unmix white studio matte only on antialiased boundary pixels;
+                        // all opaque colors (including pure white surfaces) remain unchanged.
+                        int rr=(p>>16)&255,g=(p>>8)&255,bb=p&255;
+                        if(whiteBackground&&a>=24&&a<235){
+                            float fa=a/255f;
+                            rr=Math.max(0,Math.min(255,Math.round((rr-255*(1-fa))/fa)));
+                            g=Math.max(0,Math.min(255,Math.round((g-255*(1-fa))/fa)));
+                            bb=Math.max(0,Math.min(255,Math.round((bb-255*(1-fa))/fa)));
+                        }
+                        result[k]=(a<<24)|(rr<<16)|(g<<8)|bb;
                         if(a>40){int x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
                     }
                     if(r<l||b<t)return;
@@ -439,46 +445,109 @@ public final class MainActivity extends ComponentActivity {
                 }
             },"ProductPhotoSegmentation").start();
         }
-        // Refine only a narrow band of near-pure white studio matte, connected to
-        // the exterior of the AI mask. Never flood through actual product colors.
-        private int[] refineWhitePhotoFringe(int[] src,int[] alpha,int w,int h){
-            int n=src.length,limit=Math.max(2,Math.min(6,(int)Math.ceil(Math.max(w,h)*.005)));
-            int[] result=alpha.clone(),queue=new int[n];
-            byte[] distance=new byte[n];java.util.Arrays.fill(distance,(byte)-1);
-            int tail=0;
+        // High-resolution edge-guided matting: the ML alpha is a coarse estimate;
+        // the source photo, not the low-resolution network silhouette, guides the final edge.
+        private int[] alignProductMatte(int[] src,int[] alpha,int w,int h,boolean whiteBackground){
+            int n=src.length,radius=Math.max(3,Math.min(12,(int)Math.round(Math.max(w,h)*.009)));
+            int[] seed=alpha.clone();
+            boolean[] exterior=whiteBackground?studioExterior(src,alpha,w,h):null;
+            if(exterior!=null)for(int k=0;k<n;k++)if(exterior[k])seed[k]=0;
+            float[] guide=new float[n],p=new float[n],ii=new float[n],ip=new float[n];
+            for(int k=0;k<n;k++){
+                int color=src[k],r=(color>>16)&255,g=(color>>8)&255,b=color&255;
+                // Amplify small tonal differences between a white product and its white surroundings.
+                float v=whiteBackground?(float)Math.sqrt((255-Math.min(r,Math.min(g,b)))/255.0):
+                    (r*.299f+g*.587f+b*.114f)/255f;
+                guide[k]=v;p[k]=seed[k]/255f;ii[k]=v*v;ip[k]=v*p[k];
+            }
+            float[] mi=photoBoxMean(guide,w,h,radius),mp=photoBoxMean(p,w,h,radius);
+            float[] mii=photoBoxMean(ii,w,h,radius),mip=photoBoxMean(ip,w,h,radius);
+            for(int k=0;k<n;k++){
+                float variance=Math.max(0,mii[k]-mi[k]*mi[k]),covariance=mip[k]-mi[k]*mp[k];
+                ii[k]=covariance/(variance+0.00065f);
+                ip[k]=mp[k]-ii[k]*mi[k];
+            }
+            float[] ma=photoBoxMean(ii,w,h,radius),mb=photoBoxMean(ip,w,h,radius);
+            int[] out=new int[n];
+            for(int k=0;k<n;k++){
+                if(exterior!=null&&exterior[k])continue;
+                float q=Math.max(0,Math.min(1,ma[k]*guide[k]+mb[k]));
+                // Suppress the blurry transition on a low-resolution AI mask while maintaining antialiasing.
+                float v=Math.max(0,Math.min(1,(q-.16f)/.68f));v=v*v*(3-2*v);
+                int a=Math.round(v*255);
+                if(seed[k]>=250&&q>.80f)a=255;
+                if(seed[k]<=8&&q<.28f)a=0;
+                out[k]=a;
+            }
+            return out;
+        }
+        private float[] photoBoxMean(float[] values,int w,int h,int radius){
+            float[] horizontal=new float[values.length],out=new float[values.length];
+            for(int y=0;y<h;y++){
+                int off=y*w;double sum=0;
+                for(int x=0;x<=Math.min(radius,w-1);x++)sum+=values[off+x];
+                for(int x=0;x<w;x++){
+                    int left=Math.max(0,x-radius),right=Math.min(w-1,x+radius);
+                    horizontal[off+x]=(float)(sum/(right-left+1));
+                    if(x-radius>=0)sum-=values[off+x-radius];
+                    if(x+radius+1<w)sum+=values[off+x+radius+1];
+                }
+            }
+            for(int x=0;x<w;x++){
+                double sum=0;for(int y=0;y<=Math.min(radius,h-1);y++)sum+=horizontal[y*w+x];
+                for(int y=0;y<h;y++){
+                    int top=Math.max(0,y-radius),bottom=Math.min(h-1,y+radius);
+                    out[y*w+x]=(float)(sum/(bottom-top+1));
+                    if(y-radius>=0)sum-=horizontal[(y-radius)*w+x];
+                    if(y+radius+1<h)sum+=horizontal[(y+radius+1)*w+x];
+                }
+            }
+            return out;
+        }
+        // Learn the nearly uniform studio background from the real canvas border;
+        // remove only connected background, never isolated white details in the product.
+        private boolean[] studioExterior(int[] src,int[] alpha,int w,int h){
+            int[] histogram=new int[256];int samples=0,solid=0;
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int k=y*w+x;if(alpha[k]>=225)solid++;
+                if(x!=0&&y!=0&&x!=w-1&&y!=h-1)continue;
+                int p=src[k],r=(p>>16)&255,g=(p>>8)&255,b=p&255;
+                if((p>>>24)>200&&Math.min(r,Math.min(g,b))>=242&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<=8){
+                    histogram[Math.min(r,Math.min(g,b))]++;samples++;
+                }
+            }
+            if(samples<((2*w+2*h-4)*.7))return null;
+            int median=255,count=0;for(int j=0;j<256;j++){count+=histogram[j];if(count*2>=samples){median=j;break;}}
+            int threshold=Math.max(247,median-3);
+            boolean[] bg=floodStudioMatte(src,alpha,w,h,threshold,false);
+            int removed=0;for(int k=0;k<alpha.length;k++)if(bg[k]&&alpha[k]>=225)removed++;
+            // If the connected white area is too large it may be a genuinely white product.
+            // Fall back to the conservative uncertainty band rather than erasing its surface.
+            if(removed>Math.max(20,solid*.35))bg=floodStudioMatte(src,alpha,w,h,threshold,true);
+            return bg;
+        }
+        private boolean[] floodStudioMatte(int[] src,int[] alpha,int w,int h,int threshold,boolean conservative){
+            int n=src.length;boolean[] seen=new boolean[n];int[] queue=new int[n];int tail=0;
             for(int y=0;y<h;y++)for(int x=0;x<w;x++){
                 if(x!=0&&y!=0&&x!=w-1&&y!=h-1)continue;
-                int k=y*w+x;if(alpha[k]<22&&distance[k]<0){distance[k]=0;queue[tail++]=k;}
+                int k=y*w+x;
+                if(!seen[k]&&isStudioMattePixel(src[k],alpha[k],threshold,conservative)){seen[k]=true;queue[tail++]=k;}
             }
-            // First identify transparent pixels connected to the outer canvas.
             for(int head=0;head<tail;head++){
                 int k=queue[head],x=k%w,y=k/w;
                 for(int d=0;d<4;d++){
                     int nx=x+(d==0?1:d==1?-1:0),ny=y+(d==2?1:d==3?-1:0);
                     if(nx<0||nx>=w||ny<0||ny>=h)continue;
-                    int nk=ny*w+nx;
-                    if(distance[nk]<0&&alpha[nk]<22){distance[nk]=0;queue[tail++]=nk;}
+                    int nk=ny*w+nx;if(!seen[nk]&&isStudioMattePixel(src[nk],alpha[nk],threshold,conservative)){seen[nk]=true;queue[tail++]=nk;}
                 }
             }
-            // Then advance only a few pixels into the mask, with a gradual feather.
-            for(int head=0;head<tail;head++){
-                int k=queue[head],depth=distance[k],x=k%w,y=k/w;
-                if(depth>=limit)continue;
-                for(int d=0;d<4;d++){
-                    int nx=x+(d==0?1:d==1?-1:0),ny=y+(d==2?1:d==3?-1:0);
-                    if(nx<0||nx>=w||ny<0||ny>=h)continue;
-                    int nk=ny*w+nx;if(distance[nk]>=0)continue;
-                    int p=src[nk],rr=(p>>16)&255,g=(p>>8)&255,b=p&255;
-                    int lo=Math.min(rr,Math.min(g,b)),hi=Math.max(rr,Math.max(g,b));
-                    if(lo<247||hi-lo>8)continue;
-                    int step=depth+1;distance[nk]=(byte)step;queue[tail++]=nk;
-                    double blend=step/(double)(limit+1),confidence=(lo-247)/8.0;
-                    // Pure white is removed most strongly at the outer edge; off-white remains.
-                    double keep=1-confidence*(1-blend*blend);
-                    result[nk]=(int)Math.round(alpha[nk]*keep);
-                }
-            }
-            return result;
+            return seen;
+        }
+        private boolean isStudioMattePixel(int p,int alpha,int threshold,boolean conservative){
+            if(alpha<=18||(p>>>24)<10)return true;
+            if(conservative&&alpha>=218)return false;
+            int r=(p>>16)&255,g=(p>>8)&255,b=p&255,lo=Math.min(r,Math.min(g,b)),hi=Math.max(r,Math.max(g,b));
+            return lo>=threshold&&hi-lo<=7;
         }
         private int[] productAlpha(com.google.mlkit.vision.segmentation.subject.SubjectSegmenter segmenter,android.graphics.Bitmap input)throws Exception{
             android.graphics.Bitmap mask=com.google.android.gms.tasks.Tasks.await(segmenter.process(com.google.mlkit.vision.common.InputImage.fromBitmap(input,0)),30,java.util.concurrent.TimeUnit.SECONDS).getForegroundBitmap();
