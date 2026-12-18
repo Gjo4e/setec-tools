@@ -336,115 +336,88 @@ public final class MainActivity extends ComponentActivity {
 
         @JavascriptInterface public void prepareProductImage(String url) {
             new Thread(() -> {
-                android.graphics.Bitmap bitmap=null;
                 try {
                     java.net.URL u=new java.net.URL(url);
-                    if(!"https".equals(u.getProtocol()) && !"http".equals(u.getProtocol())) return;
+                    if(!"https".equals(u.getProtocol())&&!"http".equals(u.getProtocol()))return;
                     java.net.HttpURLConnection conn=(java.net.HttpURLConnection)u.openConnection();
                     conn.setConnectTimeout(8000);conn.setReadTimeout(10000);
-                    conn.setRequestProperty("User-Agent","Mozilla/5.0");
-                    conn.setRequestProperty("Referer",HOME);
+                    conn.setRequestProperty("User-Agent","Mozilla/5.0");conn.setRequestProperty("Referer",HOME);
                     byte[] bytes;
                     try(java.io.InputStream in=conn.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
                         byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>12000000)return;out.write(buf,0,n);}bytes=out.toByteArray();
                     }finally{conn.disconnect();}
-                    // Match the orientation applied by the WebView to the original JPEG.
-                    bitmap=decodeProductBitmap(bytes);
+                    if(bytes.length<12)return;
+                    String mime=(bytes[0]==(byte)0x89&&bytes[1]==0x50)?"image/png":
+                        (bytes[0]==0x52&&bytes[1]==0x49&&bytes[8]==0x57&&bytes[9]==0x45)?"image/webp":"image/jpeg";
+                    String data="data:"+mime+";base64,"+android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP);
+                    // Decode in the SAME renderer as the displayed photo. Canvas PNG has no EXIF rotation.
+                    String normalize="(function(url,data){const h=document.getElementById('hero');if(!h||h.dataset.source!==url)return;"
+                        +"function submit(im){if(h.dataset.source!==url)return;try{const w=im.naturalWidth,hh=im.naturalHeight;if(!w||!hh)return false;"
+                        +"const scale=Math.min(1,1000/Math.max(w,hh)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(hh*scale));"
+                        +"c.getContext('2d').drawImage(im,0,0,c.width,c.height);const png=c.toDataURL('image/png');SetecApp.segmentNormalizedProductImage(url,png.substring(png.indexOf(',')+1));return true;}catch(e){return false;}}"
+                        +"const shown=h.querySelector('img');if(shown&&shown.complete&&shown.getAttribute('src')===url&&submit(shown))return;"
+                        +"const im=new Image();im.onload=function(){submit(im)};im.src=data;})("+JSONObject.quote(url)+","+JSONObject.quote(data)+");";
+                    runOnUiThread(()->js(normalize));
+                }catch(Exception ignored){}
+            },"ProductPhotoDecode").start();
+        }
+        @JavascriptInterface public void segmentNormalizedProductImage(String url,String encoded){
+            if(url==null||encoded==null||encoded.length()>6500000)return;
+            new Thread(()->{
+                android.graphics.Bitmap bitmap=null,foreground=null,cleaned=null,crop=null;
+                com.google.mlkit.vision.segmentation.subject.SubjectSegmenter segmenter=null;
+                try{
+                    byte[] png=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
+                    android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();
+                    opts.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(png,0,png.length,opts);
+                    if(opts.outWidth<=0||opts.outHeight<=0||opts.outWidth>1000||opts.outHeight>1000)return;
+                    opts.inJustDecodeBounds=false;bitmap=android.graphics.BitmapFactory.decodeByteArray(png,0,png.length,opts);
                     if(bitmap==null)return;
+                    segmenter=com.google.mlkit.vision.segmentation.subject.SubjectSegmentation.getClient(new com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions.Builder().enableForegroundBitmap().build());
+                    for(int i=0;i<3;i++){
+                        try{foreground=com.google.android.gms.tasks.Tasks.await(segmenter.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap,0)),30,java.util.concurrent.TimeUnit.SECONDS).getForegroundBitmap();if(foreground!=null)break;}
+                        catch(Exception e){if(i==2)throw e;Thread.sleep(5000);}
+                    }
                     int w=bitmap.getWidth(),h=bitmap.getHeight();
-                    int[] px=new int[w*h];bitmap.getPixels(px,0,w,0,0,w,h);
-                    // Studio product photos: remove only edge-connected near-white pixels.
-                    // Never erase white holes inside the product or use an AI mask to cut its silhouette.
-                    if(!removeStudioBackground(px,w,h))return;
-                    int l=w,r=-1,t=h,b=-1,count=0;
-                    for(int k=0;k<px.length;k++)if((px[k]>>>24)>40){int x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);count++;}
-                    if(r<l||b<t||count<px.length/100)return;
-                    android.graphics.Bitmap cleaned=android.graphics.Bitmap.createBitmap(px,w,h,android.graphics.Bitmap.Config.ARGB_8888);
-                    android.graphics.Bitmap crop=null;
-                    try{
-                        // Keep a small breathing margin and preserve the source aspect ratio of the object.
-                        l=Math.max(0,l-3);t=Math.max(0,t-3);r=Math.min(w-1,r+3);b=Math.min(h-1,b+3);
-                        crop=android.graphics.Bitmap.createBitmap(cleaned,l,t,r-l+1,b-t+1);
-                        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
-                        if(!crop.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))return;
-                        String data="data:image/png;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
-                        runOnUiThread(()->js("window.onPreparedProductImage("+JSONObject.quote(url)+","+JSONObject.quote(data)+");"));
-                    }finally{if(crop!=null&&crop!=cleaned)crop.recycle();cleaned.recycle();}
-                }catch(Exception ignored){}finally{if(bitmap!=null)bitmap.recycle();}
-            }).start();
-        }
-        private android.graphics.Bitmap decodeProductBitmap(byte[] bytes)throws java.io.IOException{
-            if(android.os.Build.VERSION.SDK_INT>=28){
-                return android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes)),(decoder,info,source)->{
-                    decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
-                    int max=Math.max(info.getSize().getWidth(),info.getSize().getHeight()),sample=1;
-                    while(max/sample>1000)sample*=2;
-                    decoder.setTargetSampleSize(sample);
-                });
-            }
-            android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();
-            opts.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
-            opts.inSampleSize=1;while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1000)opts.inSampleSize*=2;
-            opts.inJustDecodeBounds=false;android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
-            if(bitmap==null)return null;
-            try{
-                android.media.ExifInterface exif=new android.media.ExifInterface(new java.io.ByteArrayInputStream(bytes));
-                int orientation=exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1);
-                android.graphics.Matrix m=new android.graphics.Matrix();
-                switch(orientation){
-                    case 2:m.setScale(-1,1);break;
-                    case 3:m.setRotate(180);break;
-                    case 4:m.setScale(1,-1);break;
-                    case 5:m.setRotate(90);m.postScale(-1,1);break;
-                    case 6:m.setRotate(90);break;
-                    case 7:m.setRotate(-90);m.postScale(-1,1);break;
-                    case 8:m.setRotate(-90);break;
-                    default:return bitmap;
+                    if(foreground==null||foreground.getWidth()!=w||foreground.getHeight()!=h)return;
+                    int[] src=new int[w*h],mask=new int[w*h];bitmap.getPixels(src,0,w,0,0,w,h);foreground.getPixels(mask,0,w,0,0,w,h);
+                    int l=w,r=-1,t=h,b=-1,solid=0,bright=0,ink=0,missingInk=0;
+                    for(int k=0;k<src.length;k++){
+                        int p=src[k],a=mask[k]>>>24,rr=(p>>16)&255,g=(p>>8)&255,bb=p&255;
+                        int lo=Math.min(rr,Math.min(g,bb)),hi=Math.max(rr,Math.max(g,bb));
+                        if((p>>>24)>200&&(lo<180||hi-lo>40)){ink++;if(a<96)missingInk++;}
+                        if(a>=180){solid++;if(lo>205&&hi-lo<32)bright++;}
+                        if(a>40){int x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
+                    }
+                    // Prefer the intact original over a destructive cutout on white products or an incomplete mask.
+                    if(solid<src.length/100||r<l||b<t||solid>src.length*0.95||ink==0||missingInk*100>ink*8||bright*100>solid*27)return;
+                    for(int k=0;k<src.length;k++){
+                        int p=src[k],a=Math.min(p>>>24,mask[k]>>>24);
+                        if(a<22){mask[k]=0;continue;}
+                        // Keep the original color and only use the AI alpha. No hard white-pixel flood fill.
+                        // Remove white matte from semi-transparent edge pixels without erasing opaque white areas.
+                        int rr=(p>>16)&255,g=(p>>8)&255,bb=p&255;
+                        if(a<245){
+                            float alpha=a/255f;
+                            rr=Math.max(0,Math.min(255,Math.round((rr-255*(1-alpha))/alpha)));
+                            g=Math.max(0,Math.min(255,Math.round((g-255*(1-alpha))/alpha)));
+                            bb=Math.max(0,Math.min(255,Math.round((bb-255*(1-alpha))/alpha)));
+                        }
+                        mask[k]=(a<<24)|(rr<<16)|(g<<8)|bb;
+                    }
+                    cleaned=android.graphics.Bitmap.createBitmap(mask,w,h,android.graphics.Bitmap.Config.ARGB_8888);
+                    l=Math.max(0,l-3);t=Math.max(0,t-3);r=Math.min(w-1,r+3);b=Math.min(h-1,b+3);
+                    crop=android.graphics.Bitmap.createBitmap(cleaned,l,t,r-l+1,b-t+1);
+                    java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                    if(!crop.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))return;
+                    String data="data:image/png;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+                    runOnUiThread(()->js("window.onPreparedProductImage("+JSONObject.quote(url)+","+JSONObject.quote(data)+");"));
+                }catch(Exception ignored){}finally{
+                    if(segmenter!=null)segmenter.close();
+                    if(crop!=null&&crop!=cleaned)crop.recycle();if(cleaned!=null)cleaned.recycle();
+                    if(foreground!=null&&foreground!=bitmap)foreground.recycle();if(bitmap!=null)bitmap.recycle();
                 }
-                android.graphics.Bitmap oriented=android.graphics.Bitmap.createBitmap(bitmap,0,0,bitmap.getWidth(),bitmap.getHeight(),m,true);
-                if(oriented!=bitmap)bitmap.recycle();
-                return oriented;
-            }catch(java.io.IOException e){
-                // If orientation cannot be verified, keep the original WebView image.
-                bitmap.recycle();return null;
-            }catch(RuntimeException e){bitmap.recycle();throw e;}
-        }
-        private boolean isStudioWhite(int p){
-            int a=p>>>24,r=(p>>16)&255,g=(p>>8)&255,b=p&255;
-            int lo=Math.min(r,Math.min(g,b)),hi=Math.max(r,Math.max(g,b));
-            return a<10||(a>=240&&lo>=247&&hi-lo<=8);
-        }
-        private boolean removeStudioBackground(int[] px,int w,int h){
-            if(w<3||h<3)return false;
-            int[] left=new int[h],right=new int[h],top=new int[w],bottom=new int[w];
-            java.util.Arrays.fill(left,w);java.util.Arrays.fill(right,-1);
-            java.util.Arrays.fill(top,h);java.util.Arrays.fill(bottom,-1);
-            int edge=0,whiteEdge=0,ink=0;
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-                int p=px[y*w+x];boolean white=isStudioWhite(p);
-                if(x==0||y==0||x==w-1||y==h-1){edge++;if(white)whiteEdge++;}
-                if(!white){ink++;left[y]=Math.min(left[y],x);right[y]=Math.max(right[y],x);top[x]=Math.min(top[x],y);bottom[x]=Math.max(bottom[x],y);}
-            }
-            // Non-white or almost entirely white images are ambiguous: display the original.
-            if(whiteEdge*100<edge*80||ink<px.length/100)return false;
-            boolean[] visited=new boolean[px.length];int[] queue=new int[px.length];int tail=0;
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-                if(x!=0&&y!=0&&x!=w-1&&y!=h-1)continue;
-                int k=y*w+x;if(isStudioWhite(px[k])&&!visited[k]){visited[k]=true;queue[tail++]=k;}
-            }
-            int removed=0;
-            for(int head=0;head<tail;head++){
-                int k=queue[head],x=k%w,y=k/w;
-                // Preserve white surfaces enclosed by the visible product in both axes.
-                if(right[y]>=left[y]&&bottom[x]>=top[x]&&x>=left[y]-2&&x<=right[y]+2&&y>=top[x]-2&&y<=bottom[x]+2)continue;
-                if((px[k]>>>24)>0){px[k]=0;removed++;}
-                for(int d=0;d<4;d++){
-                    int nx=x+(d==0?1:d==1?-1:0),ny=y+(d==2?1:d==3?-1:0);
-                    if(nx<0||ny<0||nx>=w||ny>=h)continue;
-                    int nk=ny*w+nx;if(!visited[nk]&&isStudioWhite(px[nk])){visited[nk]=true;queue[tail++]=nk;}
-                }
-            }
-            return removed>=Math.max(1,px.length/100);
+            },"ProductPhotoSegmentation").start();
         }
         @JavascriptInterface public void openReleasePage() {
             runOnUiThread(() -> {
