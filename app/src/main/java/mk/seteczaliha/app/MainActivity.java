@@ -411,13 +411,24 @@ public final class MainActivity extends ComponentActivity {
                     try{
                         int[] independent=productU2NetAlpha(bitmap);
                         double alt=productMaskScore(src,independent,w,h,whiteBackground),old=productMaskScore(src,chosen,w,h,whiteBackground);
-                        if(Double.isFinite(alt)&&(!Double.isFinite(old)||alt>=old-0.025))chosen=independent;
+                        if(Double.isFinite(alt)){
+                            if(!Double.isFinite(old))chosen=independent;
+                            else if(masksAgree(chosen,independent)){
+                                int[] union=new int[src.length];
+                                for(int k=0;k<union.length;k++)union[k]=Math.max(chosen[k],independent[k]);
+                                double unionScore=productMaskScore(src,union,w,h,whiteBackground);
+                                // A second model must not punch holes in foreground the first model retained.
+                                if(Double.isFinite(unionScore)&&unionScore>=Math.max(old,alt)-0.035)chosen=union;
+                                else if(alt>old+0.08)chosen=independent;
+                            }else if(alt>old+0.12)chosen=independent;
+                        }
                     }catch(Exception|LinkageError ignored){}
                     double score=productMaskScore(src,chosen,w,h,whiteBackground);
                     if(!Double.isFinite(score))return;
                     int[] aligned=alignProductMatte(src,chosen,w,h,whiteBackground);
                     double alignedScore=productMaskScore(src,aligned,w,h,whiteBackground);
                     if(Double.isFinite(alignedScore)&&alignedScore>=score-0.025)chosen=aligned;
+                    if(whiteBackground)chosen=repairRectangularPackaging(src,chosen,w,h);
                     boolean invertTv=photoLooksLikeInvertedTv(chosen,w,h);
                     int l=w,r=-1,t=h,b=-1;
                     int[] result=new int[src.length];
@@ -572,6 +583,67 @@ public final class MainActivity extends ComponentActivity {
             }
             return out;
         }
+        // Recover the inside of a proven rectangular package, independently of its color.
+        // Use a separate eroded component map so thin AI bridges do not merge a box with
+        // the console/controller next to it. Only fill a convex, box-like component.
+        private int[] repairRectangularPackaging(int[] src,int[] alpha,int w,int h){
+            int n=src.length;int[] result=alpha.clone(),queue=new int[n];boolean[] core=new boolean[n],seen=new boolean[n];
+            for(int y=1;y<h-1;y++)for(int x=1;x<w-1;x++){
+                int k=y*w+x;
+                if(alpha[k]>=180&&alpha[k-1]>=160&&alpha[k+1]>=160&&alpha[k-w]>=160&&alpha[k+w]>=160)core[k]=true;
+            }
+            int[] rowL=new int[h],rowR=new int[h];
+            for(int start=0;start<n;start++){
+                if(!core[start]||seen[start])continue;
+                int tail=1;queue[0]=start;seen[start]=true;int l=w,r=-1,t=h,b=-1,bright=0;
+                for(int head=0;head<tail;head++){
+                    int k=queue[head],x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);
+                    int p=src[k],rr=(p>>16)&255,g=(p>>8)&255,bb=p&255;
+                    if(Math.min(rr,Math.min(g,bb))>205&&Math.max(rr,Math.max(g,bb))-Math.min(rr,Math.min(g,bb))<35)bright++;
+                    for(int d=0;d<4;d++){int nx=x+(d==0?1:d==1?-1:0),ny=y+(d==2?1:d==3?-1:0);
+                        if(nx<0||nx>=w||ny<0||ny>=h)continue;int nk=ny*w+nx;
+                        if(core[nk]&&!seen[nk]){seen[nk]=true;queue[tail++]=nk;}}
+                }
+                int ww=r-l+1,hh=b-t+1;long area=(long)ww*hh;
+                if(ww<40||hh<40||area<n*.025||ww<hh*.65||ww>hh*2.2||tail<area*.52||bright<tail*.26)continue;
+                java.util.Arrays.fill(rowL,t,b+1,w);java.util.Arrays.fill(rowR,t,b+1,-1);
+                for(int i=0;i<tail;i++){int k=queue[i],x=k%w,y=k/w;rowL[y]=Math.min(rowL[y],x);rowR[y]=Math.max(rowR[y],x);}
+                int leftStraight=0,rightStraight=0,topSpan=0,bottomSpan=0;
+                int edgeTol=Math.max(3,ww/35),band=Math.max(3,hh/12);
+                for(int y=t;y<=b;y++)if(rowR[y]>=rowL[y]){
+                    if(rowL[y]<=l+edgeTol)leftStraight++;if(rowR[y]>=r-edgeTol)rightStraight++;
+                    int span=rowR[y]-rowL[y]+1;
+                    if(y<t+band)topSpan=Math.max(topSpan,span);
+                    if(y>b-band)bottomSpan=Math.max(bottomSpan,span);
+                }
+                if(Math.max(leftStraight,rightStraight)<hh*.61||topSpan<ww*.69||bottomSpan<ww*.69)continue;
+                // Convex hull of the visible extreme points for each scan line.
+                java.util.ArrayList<int[]> points=new java.util.ArrayList<>();
+                for(int y=t;y<=b;y++)if(rowR[y]>=rowL[y]){points.add(new int[]{rowL[y],y});if(rowR[y]!=rowL[y])points.add(new int[]{rowR[y],y});}
+                points.sort((p,q)->p[0]!=q[0]?Integer.compare(p[0],q[0]):Integer.compare(p[1],q[1]));
+                java.util.ArrayList<int[]> hull=new java.util.ArrayList<>();
+                for(int[] p:points){while(hull.size()>=2&&photoCross(hull.get(hull.size()-2),hull.get(hull.size()-1),p)<=0)hull.remove(hull.size()-1);hull.add(p);}
+                int lower=hull.size();
+                for(int j=points.size()-2;j>=0;j--){int[] p=points.get(j);while(hull.size()>lower&&photoCross(hull.get(hull.size()-2),hull.get(hull.size()-1),p)<=0)hull.remove(hull.size()-1);hull.add(p);}
+                if(hull.size()<4)continue;hull.remove(hull.size()-1);
+                long twice=0;for(int j=0;j<hull.size();j++){int[] p=hull.get(j),q=hull.get((j+1)%hull.size());twice+=(long)p[0]*q[1]-(long)p[1]*q[0];}
+                double hullArea=Math.abs(twice)*.5;
+                if(hullArea<area*.78||tail<hullArea*.55||hullArea-tail<12)continue;
+                for(int y=t;y<=b;y++){
+                    double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
+                    for(int j=0;j<hull.size();j++){int[] p=hull.get(j),q=hull.get((j+1)%hull.size());
+                        if(y<Math.min(p[1],q[1])||y>Math.max(p[1],q[1]))continue;
+                        if(p[1]==q[1]){min=Math.min(min,Math.min(p[0],q[0]));max=Math.max(max,Math.max(p[0],q[0]));}
+                        else{double xx=p[0]+(y-p[1])*(q[0]-p[0])/(double)(q[1]-p[1]);min=Math.min(min,xx);max=Math.max(max,xx);}
+                    }
+                    if(!Double.isFinite(min)||!Double.isFinite(max))continue;
+                    int from=Math.max(l,(int)Math.ceil(min)+1),to=Math.min(r,(int)Math.floor(max)-1);
+                    for(int x=from;x<=to;x++)result[y*w+x]=Math.max(result[y*w+x],245);
+                }
+            }
+            return result;
+        }
+        private long photoCross(int[] a,int[] b,int[] c){return (long)(b[0]-a[0])*(c[1]-a[1])-(long)(b[1]-a[1])*(c[0]-a[0]);}
         private boolean photoLooksLikeInvertedTv(int[] mask,int w,int h){
             int l=w,r=-1,t=h,b=-1;int[] rows=new int[h];
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(mask[y*w+x]>=125){rows[y]++;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
