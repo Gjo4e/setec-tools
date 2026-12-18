@@ -364,7 +364,7 @@ public final class MainActivity extends ComponentActivity {
         @JavascriptInterface public void segmentNormalizedProductImage(String url,String encoded){
             if(url==null||encoded==null||encoded.length()>6500000)return;
             new Thread(()->{
-                android.graphics.Bitmap bitmap=null,foreground=null,cleaned=null,crop=null;
+                android.graphics.Bitmap bitmap=null,inverted=null,cleaned=null,crop=null;
                 com.google.mlkit.vision.segmentation.subject.SubjectSegmenter segmenter=null;
                 try{
                     byte[] png=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
@@ -373,39 +373,53 @@ public final class MainActivity extends ComponentActivity {
                     if(opts.outWidth<=0||opts.outHeight<=0||opts.outWidth>1000||opts.outHeight>1000)return;
                     opts.inJustDecodeBounds=false;bitmap=android.graphics.BitmapFactory.decodeByteArray(png,0,png.length,opts);
                     if(bitmap==null)return;
+                    int w=bitmap.getWidth(),h=bitmap.getHeight();
+                    int[] src=new int[w*h];bitmap.getPixels(src,0,w,0,0,w,h);
                     segmenter=com.google.mlkit.vision.segmentation.subject.SubjectSegmentation.getClient(new com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions.Builder().enableForegroundBitmap().build());
+                    int[] standard=null;
                     for(int i=0;i<3;i++){
-                        try{foreground=com.google.android.gms.tasks.Tasks.await(segmenter.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap,0)),30,java.util.concurrent.TimeUnit.SECONDS).getForegroundBitmap();if(foreground!=null)break;}
+                        try{standard=productAlpha(segmenter,bitmap);if(standard!=null)break;}
                         catch(Exception e){if(i==2)throw e;Thread.sleep(5000);}
                     }
-                    int w=bitmap.getWidth(),h=bitmap.getHeight();
-                    if(foreground==null||foreground.getWidth()!=w||foreground.getHeight()!=h)return;
-                    int[] src=new int[w*h],mask=new int[w*h];bitmap.getPixels(src,0,w,0,0,w,h);foreground.getPixels(mask,0,w,0,0,w,h);
-                    int l=w,r=-1,t=h,b=-1,solid=0,bright=0,ink=0,missingInk=0;
+                    boolean whiteBackground=hasWhitePhotoBorder(src,w,h);
+                    double standardScore=productMaskScore(src,standard,w,h,whiteBackground);
+                    int[] chosen=standard;
+                    if(whiteBackground&&(standardScore<1.04||hasBrightProduct(src,standard))){
+                        // Negative + gamma enhancement separates a light grey/white product
+                        // from a nearly pure white studio background. Only alpha is used later.
+                        int[] negative=new int[src.length];int[] lut=new int[256];
+                        for(int i=0;i<256;i++)lut[i]=Math.min(255,(int)Math.round(255*1.35*Math.pow((255-i)/255.0,0.50)));
+                        for(int k=0;k<src.length;k++){
+                            int p=src[k];
+                            negative[k]=0xff000000|(lut[(p>>16)&255]<<16)|(lut[(p>>8)&255]<<8)|lut[p&255];
+                        }
+                        inverted=android.graphics.Bitmap.createBitmap(negative,w,h,android.graphics.Bitmap.Config.ARGB_8888);
+                        try{
+                            int[] second=productAlpha(segmenter,inverted);
+                            double secondScore=productMaskScore(src,second,w,h,true);
+                            if(secondScore>standardScore+0.015||(!Double.isFinite(standardScore)&&Double.isFinite(secondScore)))chosen=second;
+                            // Restore original white surfaces when both valid masks agree on the subject, but
+                            // the contrast-enhanced pass includes more of its light edges/surfaces.
+                            if(Double.isFinite(standardScore)&&Double.isFinite(secondScore)&&masksAgree(standard,second)){
+                                int[] combined=new int[src.length];
+                                for(int k=0;k<combined.length;k++)combined[k]=Math.max(standard[k],second[k]);
+                                double combinedScore=productMaskScore(src,combined,w,h,true);
+                                if(Double.isFinite(combinedScore)&&combinedScore>=Math.max(standardScore,secondScore)-0.015)chosen=combined;
+                            }
+                        }catch(Exception ignored){/* retain the normal mask if the second pass fails */}
+                    }
+                    if(!Double.isFinite(productMaskScore(src,chosen,w,h,whiteBackground)))return;
+                    int l=w,r=-1,t=h,b=-1;
+                    int[] result=new int[src.length];
                     for(int k=0;k<src.length;k++){
-                        int p=src[k],a=mask[k]>>>24,rr=(p>>16)&255,g=(p>>8)&255,bb=p&255;
-                        int lo=Math.min(rr,Math.min(g,bb)),hi=Math.max(rr,Math.max(g,bb));
-                        if((p>>>24)>200&&(lo<180||hi-lo>40)){ink++;if(a<96)missingInk++;}
-                        if(a>=180){solid++;if(lo>205&&hi-lo<32)bright++;}
+                        int p=src[k],a=Math.min(p>>>24,chosen[k]);
+                        if(a<18)continue;
+                        // Original RGB, not the inverted model input. Preserve white products and color.
+                        result[k]=(a<<24)|(p&0x00ffffff);
                         if(a>40){int x=k%w,y=k/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
                     }
-                    // Prefer the intact original over a destructive cutout on white products or an incomplete mask.
-                    if(solid<src.length/100||r<l||b<t||solid>src.length*0.95||ink==0||missingInk*100>ink*8||bright*100>solid*27)return;
-                    for(int k=0;k<src.length;k++){
-                        int p=src[k],a=Math.min(p>>>24,mask[k]>>>24);
-                        if(a<22){mask[k]=0;continue;}
-                        // Keep the original color and only use the AI alpha. No hard white-pixel flood fill.
-                        // Remove white matte from semi-transparent edge pixels without erasing opaque white areas.
-                        int rr=(p>>16)&255,g=(p>>8)&255,bb=p&255;
-                        if(a<245){
-                            float alpha=a/255f;
-                            rr=Math.max(0,Math.min(255,Math.round((rr-255*(1-alpha))/alpha)));
-                            g=Math.max(0,Math.min(255,Math.round((g-255*(1-alpha))/alpha)));
-                            bb=Math.max(0,Math.min(255,Math.round((bb-255*(1-alpha))/alpha)));
-                        }
-                        mask[k]=(a<<24)|(rr<<16)|(g<<8)|bb;
-                    }
-                    cleaned=android.graphics.Bitmap.createBitmap(mask,w,h,android.graphics.Bitmap.Config.ARGB_8888);
+                    if(r<l||b<t)return;
+                    cleaned=android.graphics.Bitmap.createBitmap(result,w,h,android.graphics.Bitmap.Config.ARGB_8888);
                     l=Math.max(0,l-3);t=Math.max(0,t-3);r=Math.min(w-1,r+3);b=Math.min(h-1,b+3);
                     crop=android.graphics.Bitmap.createBitmap(cleaned,l,t,r-l+1,b-t+1);
                     java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
@@ -415,9 +429,67 @@ public final class MainActivity extends ComponentActivity {
                 }catch(Exception ignored){}finally{
                     if(segmenter!=null)segmenter.close();
                     if(crop!=null&&crop!=cleaned)crop.recycle();if(cleaned!=null)cleaned.recycle();
-                    if(foreground!=null&&foreground!=bitmap)foreground.recycle();if(bitmap!=null)bitmap.recycle();
+                    if(inverted!=null)inverted.recycle();if(bitmap!=null)bitmap.recycle();
                 }
             },"ProductPhotoSegmentation").start();
+        }
+        private int[] productAlpha(com.google.mlkit.vision.segmentation.subject.SubjectSegmenter segmenter,android.graphics.Bitmap input)throws Exception{
+            android.graphics.Bitmap mask=com.google.android.gms.tasks.Tasks.await(segmenter.process(com.google.mlkit.vision.common.InputImage.fromBitmap(input,0)),30,java.util.concurrent.TimeUnit.SECONDS).getForegroundBitmap();
+            if(mask==null)return null;
+            try{
+                if(mask.getWidth()!=input.getWidth()||mask.getHeight()!=input.getHeight())return null;
+                int[] alpha=new int[mask.getWidth()*mask.getHeight()];
+                mask.getPixels(alpha,0,mask.getWidth(),0,0,mask.getWidth(),mask.getHeight());
+                for(int k=0;k<alpha.length;k++)alpha[k]>>>=24;
+                return alpha;
+            }finally{if(mask!=input)mask.recycle();}
+        }
+        private boolean hasWhitePhotoBorder(int[] src,int w,int h){
+            int total=0,white=0;
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                if(x!=0&&y!=0&&x!=w-1&&y!=h-1)continue;
+                int p=src[y*w+x],r=(p>>16)&255,g=(p>>8)&255,b=p&255;
+                total++;if((p>>>24)<10||Math.min(r,Math.min(g,b))>=242)white++;
+            }
+            return white*100>=total*75;
+        }
+        private boolean hasBrightProduct(int[] src,int[] alpha){
+            if(alpha==null)return true;
+            int n=0,bright=0;
+            for(int k=0;k<src.length;k++)if(alpha[k]>=160){
+                int p=src[k],r=(p>>16)&255,g=(p>>8)&255,b=p&255;
+                int lo=Math.min(r,Math.min(g,b)),hi=Math.max(r,Math.max(g,b));
+                n++;if(lo>204&&hi-lo<32)bright++;
+            }
+            return n==0||bright*100>=n*15;
+        }
+        private boolean masksAgree(int[] a,int[] b){
+            if(a==null||b==null)return false;
+            int intersection=0,union=0;
+            for(int k=0;k<a.length;k++){boolean x=a[k]>=128,y=b[k]>=128;if(x||y)union++;if(x&&y)intersection++;}
+            return union>0&&intersection*100>=union*60;
+        }
+        private double productMaskScore(int[] src,int[] alpha,int w,int h,boolean whiteBackground){
+            if(alpha==null||alpha.length!=src.length)return Double.NEGATIVE_INFINITY;
+            int solid=0,edge=0,edgeMask=0;
+            double evidence=0,covered=0,lightEvidence=0,lightCovered=0;
+            for(int k=0;k<src.length;k++){
+                int a=alpha[k],p=src[k],r=(p>>16)&255,g=(p>>8)&255,b=p&255;
+                int lo=Math.min(r,Math.min(g,b)),hi=Math.max(r,Math.max(g,b));
+                if(a>=160)solid++;
+                int x=k%w,y=k/w;
+                if(x==0||y==0||x==w-1||y==h-1){edge++;if(a>=96)edgeMask++;}
+                if((p>>>24)<200)continue;
+                // Bright, low-contrast evidence also contributes, not only the dark ink/logo.
+                double weight=whiteBackground?Math.min(65,Math.max(0,245-lo)):((lo<180||hi-lo>40)?1:0);
+                evidence+=weight;covered+=weight*Math.min(1,a/160.0);
+                if(whiteBackground&&lo>=205&&lo<=244){double weak=245-lo;lightEvidence+=weak;lightCovered+=weak*Math.min(1,a/160.0);}
+            }
+            if(solid<Math.max(10,src.length/300)||solid>src.length*.94||evidence<=0)return Double.NEGATIVE_INFINITY;
+            double coverage=covered/evidence,edgeRate=edgeMask/(double)Math.max(1,edge);
+            if(coverage<(whiteBackground?.80:.92)||(whiteBackground&&edgeRate>.15))return Double.NEGATIVE_INFINITY;
+            double lightCoverage=lightEvidence>0?lightCovered/lightEvidence:coverage;
+            return coverage+0.18*lightCoverage-0.50*edgeRate-0.035*solid/src.length;
         }
         @JavascriptInterface public void openReleasePage() {
             runOnUiThread(() -> {
