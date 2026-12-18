@@ -379,7 +379,7 @@ public final class MainActivity extends ComponentActivity {
                     int[] standard=null;
                     for(int i=0;i<3;i++){
                         try{standard=productAlpha(segmenter,bitmap);if(standard!=null)break;}
-                        catch(Exception e){if(i==2)throw e;Thread.sleep(5000);}
+                        catch(Exception e){if(i==2)break;Thread.sleep(5000);}
                     }
                     boolean whiteBackground=hasWhitePhotoBorder(src,w,h);
                     double standardScore=productMaskScore(src,standard,w,h,whiteBackground);
@@ -408,11 +408,17 @@ public final class MainActivity extends ComponentActivity {
                             }
                         }catch(Exception ignored){/* retain the normal mask if the second pass fails */}
                     }
+                    try{
+                        int[] independent=productU2NetAlpha(bitmap);
+                        double alt=productMaskScore(src,independent,w,h,whiteBackground),old=productMaskScore(src,chosen,w,h,whiteBackground);
+                        if(Double.isFinite(alt)&&(!Double.isFinite(old)||alt>=old-0.025))chosen=independent;
+                    }catch(Exception|LinkageError ignored){}
                     double score=productMaskScore(src,chosen,w,h,whiteBackground);
                     if(!Double.isFinite(score))return;
                     int[] aligned=alignProductMatte(src,chosen,w,h,whiteBackground);
                     double alignedScore=productMaskScore(src,aligned,w,h,whiteBackground);
                     if(Double.isFinite(alignedScore)&&alignedScore>=score-0.025)chosen=aligned;
+                    boolean invertTv=photoLooksLikeInvertedTv(chosen,w,h);
                     int l=w,r=-1,t=h,b=-1;
                     int[] result=new int[src.length];
                     for(int k=0;k<src.length;k++){
@@ -437,7 +443,7 @@ public final class MainActivity extends ComponentActivity {
                     java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
                     if(!crop.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))return;
                     String data="data:image/png;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
-                    runOnUiThread(()->js("window.onPreparedProductImage("+JSONObject.quote(url)+","+JSONObject.quote(data)+");"));
+                    runOnUiThread(()->js("window.onPreparedProductImage("+JSONObject.quote(url)+","+JSONObject.quote(data)+","+invertTv+");"));
                 }catch(Exception ignored){}finally{
                     if(segmenter!=null)segmenter.close();
                     if(crop!=null&&crop!=cleaned)crop.recycle();if(cleaned!=null)cleaned.recycle();
@@ -450,8 +456,7 @@ public final class MainActivity extends ComponentActivity {
         private int[] alignProductMatte(int[] src,int[] alpha,int w,int h,boolean whiteBackground){
             int n=src.length,radius=Math.max(3,Math.min(12,(int)Math.round(Math.max(w,h)*.009)));
             int[] seed=alpha.clone();
-            boolean[] exterior=whiteBackground?studioExterior(src,alpha,w,h):null;
-            if(exterior!=null)for(int k=0;k<n;k++)if(exterior[k])seed[k]=0;
+
             float[] guide=new float[n],p=new float[n],ii=new float[n],ip=new float[n];
             for(int k=0;k<n;k++){
                 int color=src[k],r=(color>>16)&255,g=(color>>8)&255,b=color&255;
@@ -470,12 +475,12 @@ public final class MainActivity extends ComponentActivity {
             float[] ma=photoBoxMean(ii,w,h,radius),mb=photoBoxMean(ip,w,h,radius);
             int[] out=new int[n];
             for(int k=0;k<n;k++){
-                if(exterior!=null&&exterior[k])continue;
+
                 float q=Math.max(0,Math.min(1,ma[k]*guide[k]+mb[k]));
                 // Suppress the blurry transition on a low-resolution AI mask while maintaining antialiasing.
                 float v=Math.max(0,Math.min(1,(q-.16f)/.68f));v=v*v*(3-2*v);
                 int a=Math.round(v*255);
-                if(seed[k]>=250&&q>.80f)a=255;
+                if(seed[k]>=215)a=Math.max(a,seed[k]);
                 if(seed[k]<=8&&q<.28f)a=0;
                 out[k]=a;
             }
@@ -504,50 +509,80 @@ public final class MainActivity extends ComponentActivity {
             }
             return out;
         }
-        // Learn the nearly uniform studio background from the real canvas border;
-        // remove only connected background, never isolated white details in the product.
-        private boolean[] studioExterior(int[] src,int[] alpha,int w,int h){
-            int[] histogram=new int[256];int samples=0,solid=0;
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-                int k=y*w+x;if(alpha[k]>=225)solid++;
-                if(x!=0&&y!=0&&x!=w-1&&y!=h-1)continue;
-                int p=src[k],r=(p>>16)&255,g=(p>>8)&255,b=p&255;
-                if((p>>>24)>200&&Math.min(r,Math.min(g,b))>=242&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<=8){
-                    histogram[Math.min(r,Math.min(g,b))]++;samples++;
+        // U²-Net portable (Apache-2.0, Xuebin Qin et al.; ONNX export via rembg).
+        // https://github.com/xuebinqin/U-2-Net — direct download with SHA-256 validation.
+        private synchronized java.io.File productU2NetModel()throws Exception{
+            java.io.File file=new java.io.File(getFilesDir(),"u2netp-309c8469.onnx");
+            String expected="309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8";
+            if(file.isFile()&&file.length()==4574861&&photoModelDigest(file).equals(expected))return file;
+            java.io.File tmp=new java.io.File(getFilesDir(),"u2netp-download.tmp");
+            java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL("https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx").openConnection();
+            c.setConnectTimeout(10000);c.setReadTimeout(20000);
+            try{
+                if(c.getResponseCode()!=200)throw new java.io.IOException("Model download failed");
+                try(java.io.InputStream in=c.getInputStream();java.io.FileOutputStream out=new java.io.FileOutputStream(tmp)){
+                    byte[] buf=new byte[16384];int n,total=0;
+                    while((n=in.read(buf))!=-1){total+=n;if(total>4600000)throw new java.io.IOException("Unexpected model size");out.write(buf,0,n);}
+                }
+                if(tmp.length()!=4574861||!photoModelDigest(tmp).equals(expected))throw new java.io.IOException("Invalid model checksum");
+                if(file.exists()&&!file.delete())throw new java.io.IOException("Cannot replace model");
+                if(!tmp.renameTo(file))throw new java.io.IOException("Cannot cache model");
+                return file;
+            }finally{c.disconnect();if(tmp.exists())tmp.delete();}
+        }
+        private String photoModelDigest(java.io.File f)throws Exception{
+            java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");
+            try(java.io.InputStream in=new java.io.FileInputStream(f)){byte[] b=new byte[16384];int n;while((n=in.read(b))!=-1)md.update(b,0,n);}
+            StringBuilder out=new StringBuilder();for(byte b:md.digest())out.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return out.toString();
+        }
+        private int[] productU2NetAlpha(android.graphics.Bitmap photo)throws Exception{
+            final int side=320,plane=side*side;int w=photo.getWidth(),h=photo.getHeight();
+            java.io.File model=productU2NetModel();
+            android.graphics.Bitmap resized=android.graphics.Bitmap.createScaledBitmap(photo,side,side,true);
+            int[] pixels=new int[plane];try{resized.getPixels(pixels,0,side,0,0,side,side);}finally{if(resized!=photo)resized.recycle();}
+            float[] data=new float[plane*3];int max=1;
+            for(int p:pixels)max=Math.max(max,Math.max((p>>16)&255,Math.max((p>>8)&255,p&255)));
+            for(int k=0;k<plane;k++){
+                int p=pixels[k];data[k]=(((p>>16)&255)/(float)max-.485f)/.229f;
+                data[plane+k]=(((p>>8)&255)/(float)max-.456f)/.224f;data[plane*2+k]=((p&255)/(float)max-.406f)/.225f;
+            }
+            ai.onnxruntime.OrtEnvironment env=ai.onnxruntime.OrtEnvironment.getEnvironment();
+            float[] mask=new float[plane];
+            try(ai.onnxruntime.OrtSession.SessionOptions options=new ai.onnxruntime.OrtSession.SessionOptions()){
+                options.setIntraOpNumThreads(2);options.setInterOpNumThreads(1);
+                try(ai.onnxruntime.OrtSession session=env.createSession(model.getAbsolutePath(),options);
+                    ai.onnxruntime.OnnxTensor input=ai.onnxruntime.OnnxTensor.createTensor(env,java.nio.FloatBuffer.wrap(data),new long[]{1,3,side,side});
+                    ai.onnxruntime.OrtSession.Result output=session.run(java.util.Collections.singletonMap(session.getInputNames().iterator().next(),input))){
+                    if(!(output.get(0) instanceof ai.onnxruntime.OnnxTensor))return null;
+                    java.nio.FloatBuffer buffer=((ai.onnxruntime.OnnxTensor)output.get(0)).getFloatBuffer();
+                    if(buffer==null||buffer.remaining()!=plane)return null;buffer.get(mask);
                 }
             }
-            if(samples<((2*w+2*h-4)*.7))return null;
-            int median=255,count=0;for(int j=0;j<256;j++){count+=histogram[j];if(count*2>=samples){median=j;break;}}
-            int threshold=Math.max(247,median-3);
-            boolean[] bg=floodStudioMatte(src,alpha,w,h,threshold,false);
-            int removed=0;for(int k=0;k<alpha.length;k++)if(bg[k]&&alpha[k]>=225)removed++;
-            // If the connected white area is too large it may be a genuinely white product.
-            // Fall back to the conservative uncertainty band rather than erasing its surface.
-            if(removed>Math.max(20,solid*.35))bg=floodStudioMatte(src,alpha,w,h,threshold,true);
-            return bg;
-        }
-        private boolean[] floodStudioMatte(int[] src,int[] alpha,int w,int h,int threshold,boolean conservative){
-            int n=src.length;boolean[] seen=new boolean[n];int[] queue=new int[n];int tail=0;
+            float lo=Float.POSITIVE_INFINITY,hi=Float.NEGATIVE_INFINITY;
+            for(float v:mask){if(!Float.isFinite(v))return null;lo=Math.min(lo,v);hi=Math.max(hi,v);}
+            if(hi-lo<.001f)return null;
+            for(int k=0;k<mask.length;k++)mask[k]=Math.max(0,Math.min(1,(mask[k]-lo)/(hi-lo)));
+            int[] out=new int[w*h];
             for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-                if(x!=0&&y!=0&&x!=w-1&&y!=h-1)continue;
-                int k=y*w+x;
-                if(!seen[k]&&isStudioMattePixel(src[k],alpha[k],threshold,conservative)){seen[k]=true;queue[tail++]=k;}
+                float xx=Math.max(0,Math.min(side-1,(x+.5f)*side/w-.5f)),yy=Math.max(0,Math.min(side-1,(y+.5f)*side/h-.5f));
+                int x0=(int)xx,y0=(int)yy,x1=Math.min(side-1,x0+1),y1=Math.min(side-1,y0+1);
+                float fx=xx-x0,fy=yy-y0;
+                float v=(1-fy)*((1-fx)*mask[y0*side+x0]+fx*mask[y0*side+x1])+fy*((1-fx)*mask[y1*side+x0]+fx*mask[y1*side+x1]);
+                out[y*w+x]=Math.round(v*255);
             }
-            for(int head=0;head<tail;head++){
-                int k=queue[head],x=k%w,y=k/w;
-                for(int d=0;d<4;d++){
-                    int nx=x+(d==0?1:d==1?-1:0),ny=y+(d==2?1:d==3?-1:0);
-                    if(nx<0||nx>=w||ny<0||ny>=h)continue;
-                    int nk=ny*w+nx;if(!seen[nk]&&isStudioMattePixel(src[nk],alpha[nk],threshold,conservative)){seen[nk]=true;queue[tail++]=nk;}
-                }
-            }
-            return seen;
+            return out;
         }
-        private boolean isStudioMattePixel(int p,int alpha,int threshold,boolean conservative){
-            if(alpha<=18||(p>>>24)<10)return true;
-            if(conservative&&alpha>=218)return false;
-            int r=(p>>16)&255,g=(p>>8)&255,b=p&255,lo=Math.min(r,Math.min(g,b)),hi=Math.max(r,Math.max(g,b));
-            return lo>=threshold&&hi-lo<=7;
+        private boolean photoLooksLikeInvertedTv(int[] mask,int w,int h){
+            int l=w,r=-1,t=h,b=-1;int[] rows=new int[h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(mask[y*w+x]>=125){rows[y]++;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
+            if(r<l||b<t)return false;int width=r-l+1,height=b-t+1;
+            if(width<height*1.45||width>height*2.25)return false;
+            int first=-1,last=-1,full=0;
+            for(int y=t;y<=b;y++)if(rows[y]>=width*.86){if(first<0)first=y;last=y;full++;}
+            if(first<0||full<height*.72||first-t<Math.max(3,height*.025)||first-t>height*.20||b-last>Math.max(3,height*.02))return false;
+            int mid=(t+first)/2,segments=0,run=0;
+            for(int x=l;x<=r+1;x++){boolean on=x<=r&&mask[mid*w+x]>=125;if(on)run++;else if(run>0){if(run>=Math.max(2,width/150))segments++;run=0;}}
+            return segments==2&&rows[mid]<width*.35;
         }
         private int[] productAlpha(com.google.mlkit.vision.segmentation.subject.SubjectSegmenter segmenter,android.graphics.Bitmap input)throws Exception{
             android.graphics.Bitmap mask=com.google.android.gms.tasks.Tasks.await(segmenter.process(com.google.mlkit.vision.common.InputImage.fromBitmap(input,0)),30,java.util.concurrent.TimeUnit.SECONDS).getForegroundBitmap();
