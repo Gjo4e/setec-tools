@@ -853,6 +853,9 @@ public final class MainActivity extends ComponentActivity {
         @JavascriptInterface public void search(String query) {
             runOnUiThread(() -> startSearch(query));
         }
+        @JavascriptInterface public void checkCartStock(String url, int request) {
+            if(request>0 && safeProduct(url))runOnUiThread(()->fetchExactStock(url,request));
+        }
         @JavascriptInterface public void openProduct(String url) {
             runOnUiThread(() -> loadProduct(url));
         }
@@ -1397,11 +1400,13 @@ public final class MainActivity extends ComponentActivity {
         try { return new JSONArray("[" + encoded + "]").getString(0); }
         catch (Exception e) { return null; }
     }
-    private void fetchExactStock(String url) {
+    private void fetchExactStock(String url) { fetchExactStock(url,0); }
+    private void fetchExactStock(String url, int cartRequest) {
         final String handle=Uri.parse(url).getLastPathSegment();
         if(handle==null||handle.isEmpty())return;
         final int serial=searchSerial;
         new Thread(()->{
+            String cartResult="";
             java.net.HttpURLConnection c=null;
             try{
                 String endpoint="https://www.setec.mk/api/medusa/products-with-details-web?handle="+Uri.encode(handle);
@@ -1416,7 +1421,7 @@ public final class MainActivity extends ComponentActivity {
                 if(!handle.equals(product.optString("handle")))return;
                 // The category trail is independent of variant count and stock availability.
                 JSONArray categories=product.optJSONArray("categories");
-                if(categories!=null&&categories.length()>0){
+                if(cartRequest==0&&categories!=null&&categories.length()>0){
                     JSONArray trail=new JSONArray();
                     for(int i=0;i<categories.length();i++){
                         JSONObject cat=categories.optJSONObject(i);if(cat==null)continue;
@@ -1431,9 +1436,10 @@ public final class MainActivity extends ComponentActivity {
                 JSONArray variants=product.getJSONArray("variants");
                 if(variants.length()!=1)return;
                 JSONObject variant=variants.getJSONObject(0);
-                JSONArray inventory=variant.getJSONArray("inventory");
-                if(inventory.length()!=1)return;
-                JSONArray levels=inventory.getJSONObject(0).getJSONArray("location_levels");
+                JSONArray inventory=variant.optJSONArray("inventory");
+                JSONObject entry=inventory!=null&&inventory.length()==1?inventory.optJSONObject(0):null;
+                JSONArray levels=entry==null?null:entry.optJSONArray("location_levels");
+                if(levels==null)levels=new JSONArray();
                 JSONArray rows=new JSONArray();
                 for(int i=0;i<levels.length();i++){
                     JSONObject level=levels.getJSONObject(i);
@@ -1449,12 +1455,21 @@ public final class MainActivity extends ComponentActivity {
                         }
                     }
                 }
-                if(rows.length()==0)return;
                 JSONObject result=new JSONObject().put("rows",rows);
                 Object total=variant.opt("total_web_quantity");if(total instanceof Number&&((Number)total).doubleValue()>=0)result.put("total",total);
+                if(rows.length()==0&&!result.has("total"))return;
                 String raw=result.toString();
+                if(cartRequest>0){cartResult=raw;return;}
                 handler.post(()->{if(serial==searchSerial&&url.equals(productUrl))js("window.onExactStock("+JSONObject.quote(url)+","+JSONObject.quote(raw)+");");});
-            }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
+            }catch(Exception ignored){}finally{
+                if(c!=null)c.disconnect();
+                if(cartRequest>0){
+                    final String response=cartResult;
+                    handler.post(()->{
+                        if(!isDestroyed())js("window.onCartStock("+JSONObject.quote(url)+","+cartRequest+","+JSONObject.quote(response)+");");
+                    });
+                }
+            }
         }).start();
     }
     private void loadProduct(String url) {

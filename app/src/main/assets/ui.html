@@ -552,7 +552,7 @@ body:not(.dark) #phDialog .phLog{color:#29445f;border-color:#d4e1ef}
 </div></section>
 <section id="offerPanel" class="offerPanel hidden">
 <div class="categoriesHeader"><button class="categoriesBack" onclick="closeOffer()">‹ Назад</button><div><h2>Корпа</h2><p>Подготви професионална понуда</p></div></div>
-<div class="offerSummary"><div class="offerSummaryLabel">АКТИВНА ЛИСТА <span id="offerCount"></span></div><div><small>Клуб цена вкупно</small><strong id="offerClubTotal">0 ден.</strong></div><div><small>Редовна цена вкупно</small><strong id="offerRegularTotal">0 ден.</strong><small>Вкупна заштеда</small><strong id="offerSavings">—</strong></div><button id="offerStockSummary" onclick="offerCommonStores()">Достапност · непотврдена</button></div>
+<div class="offerSummary"><div class="offerSummaryLabel">АКТИВНА ЛИСТА <span id="offerCount"></span></div><div><small>Клуб цена вкупно</small><strong id="offerClubTotal">0 ден.</strong></div><div><small>Редовна цена вкупно</small><strong id="offerRegularTotal">0 ден.</strong><small>Вкупна заштеда</small><strong id="offerSavings">—</strong></div><button id="offerStockSummary" onclick="offerCommonStores()">Провери достапност</button></div>
 
 <div id="offerItems" class="offerItems"></div>
 <div class="offerQuick"><button onclick="openScanChoices()">▣ Скенирај производ</button><button onclick="offerSearch()">⌕ Додај производ</button></div>
@@ -723,26 +723,122 @@ function offerRender(){
  const host=$('offerItems');host.replaceChildren();const t=offerTotals();
  $('offerClubTotal').textContent=offerTotalText(t.club,t.clubMissing);$('offerRegularTotal').textContent=offerTotalText(t.regular,t.regularMissing);
  $('offerCount').textContent=t.count+' парчиња · '+offerItems.length+' различни производи';
- $("offerSavings").textContent=t.clubMissing||t.regularMissing?"—":offerMoney(t.regular-t.club);const common=offerSharedStores();$("offerStockSummary").textContent=common===null?"Достапност · непотврдена":common.length?"✓ Заеднички локации: "+common.length+" ›":"Нема потврдена заедничка локација";
+ $("offerSavings").textContent=t.clubMissing||t.regularMissing?"—":offerMoney(t.regular-t.club);
  renderInstallments();
  if(!offerItems.length){host.appendChild(elem('div','offerEmpty','Листата е празна. Додај производ од резултатите на пребарувањето.'))}
  offerItems.forEach((p,i)=>{
  const box=elem('div','offerItem'),top=elem('div','offerItemTop'),info=elem('div');
  info.append(elem('div','offerItemTitle',p.name),elem('div','offerItemSku','Шифра: '+(p.sku||'непозната')));
- const prices=elem('div','offerItemPrices');prices.append(elem('strong','',p.club===null?'—':offerMoney(p.club)),elem('del','',p.regular===null?'—':offerMoney(p.regular)));info.appendChild(prices);const stock=elem('button','offerStock',p.stores?.length?'✓ Достапен во '+p.stores.length+' локации ›':'Залиха · непотврдена');stock.onclick=()=>alert(p.stores?.length?p.stores.join('\n'):'Нема потврдени локации.');info.appendChild(stock);
+ const prices=elem('div','offerItemPrices');prices.append(elem('strong','',p.club===null?'—':offerMoney(p.club)),elem('del','',p.regular===null?'—':offerMoney(p.regular)));info.appendChild(prices);const stock=elem('button','offerStock','');stock.onclick=()=>showCartStock(p);info.appendChild(stock);
  const editPrice=elem('button','offerEditPrice','✎ Промени цени');editPrice.type='button';editPrice.style.cssText='margin-top:8px;padding:9px 13px;border-radius:9px;background:#174e7c;color:#fff;border:1px solid #4c91c8;font-weight:700';editPrice.onclick=()=>offerEditPrices(i);
  const photo=elem("div","offerPhoto");const recent=getRecent().find(x=>p.sku&&x.sku===p.sku);const thumb={...p,img:safeImage(p.img)||safeImage(recent?.img),url:p.url||recent?.url};if(thumb.img||thumb.url)loadProductThumb(photo,thumb);else photo.textContent="▧";top.append(photo,info);box.appendChild(top);
  const qty=elem('div','offerItemQty'),minus=elem('button','','−'),plus=elem('button','','+'),remove=elem('button','offerRemove','Отстрани');
  minus.onclick=()=>offerChangeQty(i,-1);plus.onclick=()=>offerChangeQty(i,1);remove.onclick=()=>{offerItems.splice(i,1);offerSave();offerRender()};
  qty.append(minus,elem('span','',p.qty+' ×'),plus,editPrice,remove);box.appendChild(qty);host.appendChild(box);
  });
+ paintCartStock();
 }
-function offerSharedStores(){if(!offerItems.length||offerItems.some(p=>!p.stores?.length))return null;return offerItems[0].stores.filter(v=>offerItems.every(p=>p.stores.includes(v)))}
-function offerCommonStores(){const v=offerSharedStores();alert(v===null?'Нема потврдена залиха за сите производи.':v.length?v.join('\n'):'Нема потврдена заедничка локација. Количините не се потврдени.')}
+// Availability is live, keyed by product URL. Never treat saved store names as current quantities.
+const cartStock=new Map(), cartPending=new Map();
+let cartRequestId=0;
+function stockData(raw){
+ try{
+  const d=JSON.parse(raw), total=Number.isSafeInteger(d.total)&&d.total>=0?d.total:null;
+  const rows=(Array.isArray(d.rows)?d.rows:[]).filter(x=>x&&typeof x.name==='string'&&x.name.trim()&&Number.isSafeInteger(x.quantity)&&x.quantity>=0);
+  return rows.length||total!==null?{rows,total}:null;
+ }catch(e){return null}
+}
+function rememberStock(url,data){
+ cartStock.set(url,{...data,at:Date.now()});
+ if(cartStock.size>250)cartStock.delete(cartStock.keys().next().value);
+}
+function refreshCartStock(force=false){
+ if(!offerOpen)return;
+ for(const p of offerItems){
+  if(!validUrl(p.url))p.url=getRecent().find(x=>p.sku&&String(x.sku)===p.sku&&validUrl(x.url))?.url||'';
+  const s=cartStock.get(p.url);
+  if(force||!s||s.failed||Date.now()-s.at>60000)cartStock.delete(p.url);
+ }
+ pumpCartStock();
+}
+function pumpCartStock(){
+ if(!offerOpen)return;
+ for(const p of offerItems){
+  if(cartPending.size>=3)break;
+  const url=p.url;
+  if(!validUrl(url)||cartPending.has(url)||cartStock.has(url))continue;
+  const id=++cartRequestId;
+  const timer=setTimeout(()=>window.onCartStock(url,id,''),26000);
+  cartPending.set(url,{id,timer});
+  try{SetecApp.checkCartStock(url,id)}catch(e){clearTimeout(timer);cartPending.delete(url);rememberStock(url,{failed:true})}
+ }
+}
+window.onCartStock=function(url,id,raw){
+ const pending=cartPending.get(url);
+ if(!pending||pending.id!==id)return;
+ clearTimeout(pending.timer);cartPending.delete(url);
+ const data=stockData(raw);
+ if(data||!cartStock.has(url))rememberStock(url,data||{failed:true});
+ if(offerOpen){pumpCartStock();paintCartStock()}
+};
+function availableAt(p){
+ const s=cartStock.get(p.url);
+ if(!s||s.failed)return null;
+ if(s.names?.length&&p.qty===1)return s.names;
+ if(!s.rows.length)return s.total===0?[]:null;
+ return [...new Set(s.rows.filter(x=>x.quantity>=p.qty).map(x=>x.name))];
+}
+function offerSharedStores(){
+ const lists=offerItems.map(availableAt);
+ if(!lists.length||lists.some(v=>v===null))return null;
+ return lists[0].filter(n=>lists.every(v=>v.includes(n)));
+}
+function cartLabel(p){
+ const s=cartStock.get(p.url);
+ if(!validUrl(p.url))return 'Отвори го производот за проверка';
+ if(!s)return 'Се проверува залихата…';
+ if(s.failed)return 'Провери залиха повторно ↻';
+ const names=availableAt(p);
+ const web=s.total===null?'':'Веб: '+s.total+' пар.';
+ const local=s.names?.length?'Достапно во '+s.names.length+' локации':names?.length?'Локации со доволна залиха: '+names.length:s.rows.length?'Нема доволно во прикажаните локации':'';
+ return [web,local].filter(Boolean).join(' · ')+' ›';
+}
+function paintCartStock(){
+ const summary=$('offerStockSummary');
+ const common=offerSharedStores();
+ const pending=offerItems.some(p=>validUrl(p.url)&&!cartStock.has(p.url));
+ summary.hidden=!offerItems.length;
+ summary.textContent=pending?'Се проверува достапноста…':offerItems.length===1?cartLabel(offerItems[0]):common===null?'Провери достапност по производ ›':common.length?'Заеднички локации: '+common.length+' ›':'Нема заедничка локација со доволна залиха';
+ document.querySelectorAll('#offerItems .offerStock').forEach((b,i)=>{
+  const p=offerItems[i];if(!p)return;
+  const names=availableAt(p);
+  b.textContent=cartLabel(p);
+  b.className='offerStock'+(names===null?'':names.length?' yes':' no');
+ });
+}
+function showCartStock(p){
+ const s=cartStock.get(p.url);
+ if(!validUrl(p.url)){offerSearch();simpleSearch(p.sku||p.name);return}
+ if(!s)return;
+ if(s.failed){cartStock.delete(p.url);pumpCartStock();paintCartStock();return}
+ const lines=[p.name,'Потребни: '+p.qty+' пар.'];
+ if(s.total!==null)lines.push('Веб-залиха: '+s.total+' пар.');
+ for(const x of [...s.rows].sort((a,b)=>b.quantity-a.quantity))lines.push((x.quantity>=p.qty?'✓ ':'')+x.name+' · '+x.quantity+' пар.');
+ if(s.names?.length)lines.push(...s.names,'Точните количини не се достапни.');
+ else if(!s.rows.length)lines.push('Нема податоци по салони.');
+ alert(lines.join('\n'));
+}
+function offerCommonStores(){
+ if(offerItems.length===1){showCartStock(offerItems[0]);return}
+ const v=offerSharedStores();
+ if(v===null){refreshCartStock(true);paintCartStock();return}
+ alert(v.length?v.join('\n'):'Нема заедничка локација со доволна залиха за сите ставки.');
+}
+
 function offerNotes(){const v=prompt('Забелешки за активната листа',localStorage.getItem('setec_offer_notes')||'');if(v!==null)localStorage.setItem('setec_offer_notes',v)}
 function offerArchives(){try{return JSON.parse(localStorage.getItem('setec_offer_archives')||'[]')}catch(e){return []}}
 function offerArchiveSave(){if(!offerItems.length)return;const name=prompt('Име на листата','Понуда '+new Date().toLocaleDateString('mk-MK'));if(!name)return;const all=offerArchives();all.unshift({name,items:JSON.parse(JSON.stringify(offerItems)),notes:localStorage.getItem('setec_offer_notes')||''});localStorage.setItem('setec_offer_archives',JSON.stringify(all.slice(0,50)));$('offerFeedback').textContent='✓ Зачувана копија'}
-function offerArchive(){const all=offerArchives();if(!all.length){alert('Нема зачувани листи.');return}const n=prompt(all.map((x,i)=>(i+1)+'. '+x.name).join('\n')+'\nВнеси број на листата');if(n===null)return;const x=all[Number(n)-1];if(!x)return;if(offerItems.length&&!confirm('Замени ја активната листа?'))return;offerItems=JSON.parse(JSON.stringify(x.items));localStorage.setItem('setec_offer_notes',x.notes||'');offerSave();offerRender()}
+function offerArchive(){const all=offerArchives();if(!all.length){alert('Нема зачувани листи.');return}const n=prompt(all.map((x,i)=>(i+1)+'. '+x.name).join('\n')+'\nВнеси број на листата');if(n===null)return;const x=all[Number(n)-1];if(!x)return;if(offerItems.length&&!confirm('Замени ја активната листа?'))return;offerItems=JSON.parse(JSON.stringify(x.items));localStorage.setItem('setec_offer_notes',x.notes||'');offerSave();refreshCartStock();offerRender()}
 function offerEditPrices(i){
  const p=offerItems[i];if(!p)return;
  const box=$('offerItems').children[i];if(!box)return;
@@ -758,7 +854,7 @@ function offerEditPrices(i){
  actions.append(save,cancel);editor.append(actions,error);box.appendChild(editor);club.focus();
 }
 function offerChangeQty(i,delta){const p=offerItems[i];if(!p)return;p.qty=Math.max(1,Math.min(99,p.qty+delta));offerSave();offerRender()}
-function showOffer(){releaseUiOverlays();if(categoriesOpen){categoriesOpen=false;$('categoriesPanel').classList.add('hidden')}if(settingsOpen){settingsOpen=false;$('settingsPanel').classList.add('hidden')}offerReturnTab=tab;offerOpen=true;["scanTab","searchTab","settingsTab"].forEach(id=>$(id).classList.remove("active"));$("batchTab").classList.add("active");$('offerPanel').classList.remove('hidden');$('dashboard').classList.add('hidden');['scanPanel','searchPanel','batchPanel','resultsPanel','detail','status'].forEach(id=>$(id).classList.add('hidden'));offerRender();window.scrollTo(0,0)}
+function showOffer(){releaseUiOverlays();if(categoriesOpen){categoriesOpen=false;$('categoriesPanel').classList.add('hidden')}if(settingsOpen){settingsOpen=false;$('settingsPanel').classList.add('hidden')}offerReturnTab=tab;offerOpen=true;["scanTab","searchTab","settingsTab"].forEach(id=>$(id).classList.remove("active"));$("batchTab").classList.add("active");$('offerPanel').classList.remove('hidden');$('dashboard').classList.add('hidden');['scanPanel','searchPanel','batchPanel','resultsPanel','detail','status'].forEach(id=>$(id).classList.add('hidden'));refreshCartStock();offerRender();window.scrollTo(0,0)}
 function closeOffer(){offerOpen=false;$('offerPanel').classList.add('hidden');switchTab(offerReturnTab);window.scrollTo(0,0)}
 function offerSearch(){offerOpen=false;$('offerPanel').classList.add('hidden');switchTab('search');$('query').focus();window.scrollTo(0,0)}
 function addCurrentToOffer(){
@@ -1179,7 +1275,10 @@ function setStockLocation(value){
 window.exactStock=null;
 window.onExactStock=function(url,raw){
  if(!currentProduct||currentProduct.url!==url)return;
- try{const d=JSON.parse(raw);if(!Array.isArray(d.rows)||!d.rows.length)return;
+ try{const d=stockData(raw);if(!d)return;
+ rememberStock(url,d);
+ if(offerOpen)paintCartStock();
+ if(!d.rows.length&&window.verifiedStockStores?.length){cartStock.get(url).names=window.verifiedStockStores;if(offerOpen)paintCartStock();return}
  window.exactStock=d;window.verifiedStockStores=[...new Set(d.rows.filter(x=>x.quantity>0).map(x=>x.name))];renderStockLocations();
  }catch(e){}
 };
@@ -1233,8 +1332,12 @@ function renderStockLocations(){
 window.showStoreAvailability=function(raw){
  try{
   const data=JSON.parse(raw),stores=Array.isArray(data.stores)?data.stores:[];
-  if(!window.exactStock)window.verifiedStockStores=[...new Set(stores.filter(s=>typeof s==='string'&&s.length<100))];
+  if(!window.exactStock?.rows?.length)window.verifiedStockStores=[...new Set(stores.filter(s=>typeof s==='string'&&s.length<100))];
   renderStockLocations();
+  if(currentProduct?.url&&window.verifiedStockStores.length&&!window.exactStock?.rows?.length){
+   rememberStock(currentProduct.url,{rows:[],total:window.exactStock?.total??null,names:window.verifiedStockStores});
+   if(offerOpen)paintCartStock();
+  }
   const item=offerItems.find(x=>currentProduct.sku&&x.sku===currentProduct.sku);
   if(item){item.stores=[...window.verifiedStockStores];item.img=safeImage(currentProduct.img)||item.img;item.url=currentProduct.url||item.url;offerSave();if(offerOpen)offerRender();}
  }catch(e){window.showGodiStatus('unknown')}
