@@ -541,7 +541,16 @@ body:not(.dark) #phDialog .phProduct,body:not(.dark) #phDialog .phMetric,body:no
 body:not(.dark) #phDialog .phHead small,body:not(.dark) #phDialog .phMetric:first-child strong{color:#125fa8}
 body:not(.dark) #phDialog .phEmpty,body:not(.dark) #phDialog .phToolbar,body:not(.dark) #phDialog .phDates,body:not(.dark) #phDialog .phProductInfo small,body:not(.dark) #phDialog .phMetric small{color:#49627d}
 body:not(.dark) #phDialog .phLog{color:#29445f;border-color:#d4e1ef}
-</style><link rel="stylesheet" href="aurora.css"></head>
+</style><link rel="stylesheet" href="aurora.css"><style>
+#modelSaved .modelPicker{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;background:var(--bg);padding:8px 0}
+#modelSaved .modelPicker select,#modelSaved .modelPicker button{min-width:0;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:9px;background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:700}
+#modelSaved .modelPicker select{flex:1;width:0}
+#modelSaved .modelPicker button{font-size:12px}
+#batchPanel #modelSaved .modelFolder{margin-top:4px}
+#modelSaved .modelActions{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+#batchPanel #modelSaved .modelActions button{margin:0;min-height:40px;font-size:12px;flex:1 0 auto}
+#modelSaved .batchRow{margin-top:8px}
+</style></head>
 <body><header class="head"><div class="brand"><img class="setecS" src="aurora_s.png" alt=""><span class="brandText">Setec <span class="brandTools">Tools</span></span></div><p class="notOfficial">Неофицијална алатка за SETEC производи</p></header>
 
 <main class="wrap">
@@ -1391,9 +1400,90 @@ function modelSeed(){const all=modelHistory();for(const x of batchRecords)if(!al
 function modelView(saved){document.querySelectorAll('.modelHead+.modelTabs button').forEach((b,i)=>b.classList.toggle('active',i===Number(saved)));$('modelScan').classList.toggle('hidden',saved);$('modelSaved').classList.toggle('hidden',!saved);if(saved)modelDraw()}
 function modelDialog(title,build){document.getElementById('modelEditor')?.remove();const panel=elem('div','modelEditor');panel.id='modelEditor';const box=elem('div','modelEditorBox');panel.append(box);box.append(elem('h3','',title));const close=()=>panel.remove();const button=(label,fn)=>{const b=elem('button','secondary',label);b.type='button';b.onclick=fn;box.append(b);return b};build(box,button,close);button('Откажи',close);document.body.append(panel)}
 function modelName(title,value,save){modelDialog(title,(box,button,close)=>{const input=document.createElement('input');input.type='text';input.placeholder='На пример: Лаптопи';input.value=value;box.append(input);const error=elem('div','small','');box.append(error);button('Зачувај',()=>{const name=input.value.trim();if(!name){error.textContent='Внеси име на листата.';return}if(save(name)!==false)close()});setTimeout(()=>input.focus(),100)})}
-function modelCreate(){modelName('Креирај листа','',name=>{const a=modelLists();a.push({id:Date.now().toString(),name,codes:[...new Set(batchRecords.map(x=>x.code))]});modelSeed();if(!modelWrite('model_lists_v2',a))return false;modelView(true)})}
-function modelAssign(){const a=modelLists();if(!a.length){modelCreate();return}modelDialog('Внеси во листа',(box,button,close)=>{for(const l of a)button(l.name+' · '+l.codes.length+' модели',()=>{l.codes=[...new Set([...l.codes,...batchRecords.map(x=>x.code)])];modelSeed();if(modelWrite('model_lists_v2',a)){close();modelView(true)}});button('+ Креирај нова листа',()=>{close();modelCreate()})})}
-function modelDraw(){const host=$('modelSaved');host.replaceChildren();const all=modelLists(),hist=modelHistory();const make=(label,fn)=>{const b=elem('button','secondary',label);b.onclick=fn;return b};host.append(make('+ Креирај листа',modelCreate));for(const l of all){const card=elem('div','modelFolder');card.append(elem('h3','',l.name+' · '+l.codes.length),make('Измени име',()=>{modelName('Измени име',l.name,n=>{l.name=n;if(!modelWrite('model_lists_v2',all))return false;modelDraw()})}),make('Освежи цени',()=>{for(const c of l.codes)if(c!==batchActive&&!batchQueue.includes(c))batchQueue.push(c);batchNext()}),make('Копирај',()=>SetecApp.copyText(l.codes.join(','))),make('Избриши листа',()=>{modelDialog('Избриши '+l.name+'?',(box,button,close)=>button('Избриши',()=>{if(modelWrite('model_lists_v2',all.filter(v=>v.id!==l.id))){close();modelDraw()}}))}));for(const c of l.codes){const x=hist[c]||{},h=x.history||[],now=h[h.length-1],old=h[h.length-2];const row=elem('div','batchRow'),photo=elem('div','modelPhoto'),info=elem('div','batchRowMain');if(x.img||x.url)loadProductThumb(photo,x);else photo.textContent='—';info.append(elem('div','batchRowTitle',x.name||'Непотврден модел'),elem('div','batchRowState','Шифра: '+c),elem('div','small','Стара клуб цена: '+(old?.club||'—')),elem('div','batchRowTitle','Нова клуб цена: '+(now?.club||'—')),make('Историја',()=>modelDialog('Историја на цени',(box)=>{for(const v of h)box.append(elem('div','small',v.date.slice(0,10)+' · '+v.club+' ден.'));if(!h.length)box.append(elem('div','small','Нема цени'))})));row.append(photo,info,make('×',()=>{l.codes=l.codes.filter(v=>v!==c);modelWrite('model_lists_v2',all);modelDraw()}));card.append(row)}host.append(card)}}
+function modelSelect(id){
+ modelWrite('model_selected_v1',String(id));
+ modelView(true);
+ window.scrollTo(0,0);
+}
+function modelCreate(){
+ modelName('Креирај празна листа','',name=>{
+  const lists=modelLists(),list={id:Date.now().toString(),name,codes:[]};
+  lists.push(list);
+  if(!modelWrite('model_lists_v2',lists))return false;
+  modelSelect(list.id);
+ });
+}
+function modelAssign(){
+ const lists=modelLists();
+ if(!batchRecords.length){$('batchMessage').textContent='Прво скенирај или внеси шифри.';return}
+ if(!lists.length){modelCreate();return}
+ modelDialog('Внеси во листа',(box,button,close)=>{
+  box.append(elem('div','small','Избери каде да ги додадеш скенираните шифри.'));
+  for(const list of lists)button(list.name+' · '+list.codes.length,()=>{
+   const fresh=[...new Set(batchRecords.map(x=>x.code))].filter(c=>!list.codes.includes(c));
+   close();
+   modelDialog('„'+list.name+'“',(panel,action,done)=>{
+    if(!fresh.length){panel.append(elem('p','','Сите шифри се веќе во листата.'));return}
+    const used=new Set(lists.filter(l=>l.id!==list.id).flatMap(l=>l.codes));
+    const unique=fresh.filter(c=>!used.has(c));
+    const add=codes=>{
+     list.codes=[...new Set([...list.codes,...codes])];
+     if(!modelWrite('model_lists_v2',lists))return;
+     modelSeed();done();modelSelect(list.id);
+    };
+    panel.append(elem('p','','Шифри за додавање: '+fresh.length));
+    if(unique.length<fresh.length){
+     panel.append(elem('div','small','Веќе во други листи: '+(fresh.length-unique.length)));
+     if(unique.length)action('Додај само нови ('+unique.length+')',()=>add(unique));
+    }
+    action('Додај ги сите ('+fresh.length+')',()=>add(fresh));
+   });
+  });
+  button('+ Креирај празна листа',()=>{close();modelCreate()});
+ });
+}
+function modelDraw(){
+ const host=$('modelSaved');host.replaceChildren();
+ const all=modelLists(),hist=modelHistory();
+ const make=(label,fn)=>{const b=elem('button','secondary',label);b.onclick=fn;return b};
+ const bar=elem('div','modelPicker');
+ const create=make('+ Креирај листа',modelCreate);
+ host.append(bar);
+ if(!all.length){bar.append(create);host.append(elem('p','small','Немаш зачувани листи.'));return}
+ const selected=modelRead('model_selected_v1','');
+ const l=all.find(x=>String(x.id)===selected)||all[0];
+ const picker=elem('select');picker.setAttribute('aria-label','Избери листа');
+ for(const v of all){
+  const option=elem('option','',v.name+' · '+v.codes.length);
+  option.value=String(v.id);picker.append(option);
+ }
+ picker.value=String(l.id);
+ picker.onchange=()=>modelSelect(picker.value);
+ bar.append(picker,create);
+ const card=elem('div','modelFolder');
+ const actions=elem('div','modelActions');
+ card.append(actions);
+ actions.append(make('Измени име',()=>modelName('Измени име',l.name,n=>{
+  l.name=n;if(!modelWrite('model_lists_v2',all))return false;modelDraw()
+ })));
+ if(l.codes.length){
+  actions.append(make('Освежи цени',()=>{for(const c of l.codes)if(c!==batchActive&&!batchQueue.includes(c))batchQueue.push(c);batchNext()}),
+   make('Копирај',()=>SetecApp.copyText(l.codes.join(','))),
+   make('Испразни листа',()=>modelDialog('Испразни „'+l.name+'“?',(box,button,close)=>{
+    box.append(elem('p','','Ќе се отстранат '+l.codes.length+' шифри само од оваа листа. Другите листи и историјата на цени остануваат зачувани.'));
+    button('Испразни',()=>{
+     const next=all.map(v=>v.id===l.id?{...v,codes:[]}:v);
+     if(modelWrite('model_lists_v2',next)){close();modelDraw()}
+    });
+   })));
+ }
+ actions.append(make('Избриши листа',()=>modelDialog('Избриши „'+l.name+'“?',(box,button,close)=>button('Избриши',()=>{
+  const next=all.filter(v=>v.id!==l.id);
+  if(modelWrite('model_lists_v2',next)){close();modelSelect(next[0]?.id||'')}
+ }))));
+ if(!l.codes.length)card.append(elem('p','small','Листата е празна. Во „Скенирање“ избери „Внеси во листа“ за да додадеш производи.'));
+ for(const c of l.codes){const x=hist[c]||{},h=x.history||[],now=h[h.length-1],old=h[h.length-2];const row=elem('div','batchRow'),photo=elem('div','modelPhoto'),info=elem('div','batchRowMain');if(x.img||x.url)loadProductThumb(photo,x);else photo.textContent='—';info.append(elem('div','batchRowTitle',x.name||'Непотврден модел'),elem('div','batchRowState','Шифра: '+c),elem('div','small','Стара клуб цена: '+(old?.club||'—')),elem('div','batchRowTitle','Нова клуб цена: '+(now?.club||'—')),make('Историја',()=>modelDialog('Историја на цени',(box)=>{for(const v of h)box.append(elem('div','small',v.date.slice(0,10)+' · '+v.club+' ден.'));if(!h.length)box.append(elem('div','small','Нема цени'))})));row.append(photo,info,make('×',()=>{l.codes=l.codes.filter(v=>v!==c);modelWrite('model_lists_v2',all);modelDraw()}));card.append(row)}host.append(card)
+}
 function batchPersist(){try{SetecApp.saveBatch(JSON.stringify(batchRecords));}catch(e){}}
 function refreshSavedPrices(){if(!batchRecords.length)return;const codes=[...new Set(batchRecords.filter(x=>!x.clubPrice&&!x.regularPrice).map(x=>x.code))].filter(code=>!batchPriceRequests.has(code));const pending=codes.slice(0,25);for(const code of pending){batchPriceRequests.add(code);if(code!==batchActive&&!batchQueue.includes(code))batchQueue.push(code)}if(pending.length)batchNext()}
 function batchLoad(){try{const r=JSON.parse(SetecApp.loadBatch()||'[]');if(Array.isArray(r)){batchRecords=r.filter(x=>x&&/^[0-9]{4,8}$/.test(x.code)).slice(0,2000).map(x=>({code:x.code,name:String(x.name||''),img:String(x.img||''),url:String(x.url||''),clubPrice:String(x.clubPrice||''),regularPrice:String(x.regularPrice||''),state:x.name?'found':'pending',qty:Math.max(1,Math.min(9999,Number(x.qty)||1))}));}}catch(e){}batchRender();}
