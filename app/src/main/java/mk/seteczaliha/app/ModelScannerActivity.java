@@ -76,7 +76,7 @@ public final class ModelScannerActivity extends ComponentActivity {
     private final TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
     private ProcessCameraProvider cameraProvider;
     private ImageCapture capture;
-    private Button scanButton, researchButton, compareButton;
+    private Button scanButton, researchButton;
     private boolean comparePicker=false;
     private int compareSlot=1;
     private String compareSkuRequested="";
@@ -215,18 +215,7 @@ public final class ModelScannerActivity extends ComponentActivity {
             cameraPanel.setVisibility(View.GONE);
             scanButton.setVisibility(View.GONE);
         }
-        compareButton=button(comparePicker
-            ?"⌛ Автоматска проверка на производ"
-            :"⚖ СПОРЕДИ ДВА МОДЕЛИ",0xFF36475B);
-        LinearLayout.LayoutParams compareParams=new LinearLayout.LayoutParams(-1,dp(48));
-        compareParams.topMargin=dp(6);
         captureRow.setOrientation(LinearLayout.VERTICAL);
-        captureRow.addView(compareButton,compareParams);
-        if(comparePicker)compareButton.setVisibility(View.GONE);
-        compareButton.setOnClickListener(v->{
-            if(comparePicker)return;
-            else startActivity(new Intent(this,CompareModelsActivity.class));
-        });
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);

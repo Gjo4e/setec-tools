@@ -805,12 +805,6 @@ public final class MainActivity extends ComponentActivity {
                 SetecWidget.refresh(MainActivity.this);
             });
         }
-        @JavascriptInterface public void openCompare() {
-            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, CompareModelsActivity.class)));
-        }
-        @JavascriptInterface public void openPcConfigurator() {
-            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, PcConfiguratorActivity.class)));
-        }
         @JavascriptInterface public void smartScan() { runOnUiThread(MainActivity.this::launchSmartScan); }
         @JavascriptInterface public void scanModel(boolean batch) {
             runOnUiThread(()->{
