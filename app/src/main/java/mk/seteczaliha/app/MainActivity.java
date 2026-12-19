@@ -63,7 +63,6 @@ public final class MainActivity extends ComponentActivity {
     private int availabilitySerial = 0;
     private ActivityResultLauncher<Intent> scannerLauncher;
     private ActivityResultLauncher<Intent> dataMatrixLauncher;
-    private ActivityResultLauncher<String> saveOfferPdfLauncher;
     private ActivityResultLauncher<String> saveOfferExcelLauncher;
     private OfferExporter.Quote pendingOffer;
     private JSONObject pendingPriceLabel;
@@ -115,9 +114,6 @@ public final class MainActivity extends ComponentActivity {
         });
         // Android Storage Access Framework: user chooses where to save a PDF/XLSX.
         // No storage permission or external export application is required.
-        saveOfferPdfLauncher = registerForActivityResult(
-                new ActivityResultContracts.CreateDocument("application/pdf"),
-                uri -> saveOfferFile(uri, true));
         savePriceLabelLauncher = registerForActivityResult(new ActivityResultContracts.CreateDocument("application/pdf"), uri -> {
             JSONObject label=pendingPriceLabel;pendingPriceLabel=null;
             if(uri==null||label==null)return;
@@ -133,7 +129,7 @@ public final class MainActivity extends ComponentActivity {
         });
         saveOfferExcelLauncher = registerForActivityResult(
                 new ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
-                uri -> saveOfferFile(uri, false));
+                uri -> saveOfferFile(uri));
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:Color.rgb(8,13,20));
         // Android 15 edge-to-edge: keep the header below status icons and bottom dock above system navigation.
@@ -1170,7 +1166,7 @@ public final class MainActivity extends ComponentActivity {
 
     /** Export the actual buyer's list without leaving the app or changing stored items. */
     private void exportCustomerOffer(String format, String json) {
-        if(!"pdf".equals(format)&&!"xlsx".equals(format)){
+        if(!"xlsx".equals(format)){
             js("window.onOfferExportFinished('Неподдржан формат за извоз.');");
             return;
         }
@@ -1178,15 +1174,14 @@ public final class MainActivity extends ComponentActivity {
             OfferExporter.Quote quote=OfferExporter.parse(json);
             pendingOffer=quote;
             String timestamp=new SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(new Date());
-            String filename="Setec-Tools-Ponuda-"+timestamp+("pdf".equals(format)?".pdf":".xlsx");
-            if("pdf".equals(format))saveOfferPdfLauncher.launch(filename);
-            else saveOfferExcelLauncher.launch(filename);
+            String filename="Setec-Tools-Ponuda-"+timestamp+".xlsx";
+            saveOfferExcelLauncher.launch(filename);
         } catch(Exception ex) {
             String message="Не може да се подготви понудата: "+String.valueOf(ex.getMessage());
             js("window.onOfferExportFinished("+JSONObject.quote(message)+");");
         }
     }
-    private void saveOfferFile(Uri uri, boolean pdf) {
+    private void saveOfferFile(Uri uri) {
         OfferExporter.Quote quote=pendingOffer;
         pendingOffer=null;
         if(uri==null) {
@@ -1199,9 +1194,8 @@ public final class MainActivity extends ComponentActivity {
         }
         try(OutputStream stream=getContentResolver().openOutputStream(uri, "w")){
             if(stream==null)throw new java.io.IOException("Не може да се отвори избраната датотека.");
-            if(pdf)OfferExporter.pdf(stream,quote);
-            else OfferExporter.excel(stream,quote);
-            String name=pdf?"PDF":"Excel";
+            OfferExporter.excel(stream,quote);
+            String name="Excel";
             Toast.makeText(this,"Понудата е зачувана како "+name+".",Toast.LENGTH_LONG).show();
             js("window.onOfferExportFinished("+JSONObject.quote("✓ Понудата е зачувана како "+name+".")+");");
         }catch(Exception ex){
