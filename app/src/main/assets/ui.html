@@ -361,8 +361,7 @@ body.dark .installmentSelect,body.dark .installmentResult{background:#0f1c2b!imp
 body.availabilityOnly #detail .offerAddDetail,
 body.availabilityOnly #detail #offerAddFeedback,
 body.availabilityOnly #detail #manufacturerSpecs,
-body.availabilityOnly #detail .cta,
-body.availabilityOnly #detail button[onclick="retrySameSku()"]{display:none!important}
+body.availabilityOnly #detail .cta{display:none!important}
 body.availabilityOnly #detail .productCard{background:linear-gradient(145deg,#112b3e,#101b29)!important;border-color:#2873a1!important}
 body.availabilityOnly #detail .stockLocationRow{border-color:#1b7e8d!important}
 body.availabilityOnly #detail .official{background:linear-gradient(115deg,#1476d5,#26b6ff)!important}
@@ -627,19 +626,7 @@ body:not(.dark) #detail #productTrail button{color:#085aa7!important}
 </style><section id="detail" class="hidden"><nav id="productTrail" aria-label="Категории на производот" hidden></nav><div class="rescanActions"><button type="button" class="back" onclick="backToResults()" aria-label="Назад">‹</button><strong>Детали за производ</strong><button class="rescanPrimary" onclick="scanAgain()" aria-label="Скенирај повторно">▣</button></div><div class="productCard"><div id="hero" class="productImg">SETEC</div><div style="min-width:0"><div id="ptitle" class="productName">Производ</div><div id="psku" class="productSku"></div><div id="pprices"></div><div id="productWarranty" class="productWarranty hidden"></div></div></div>
 <div class="stock stockLocationRow"><div class="stockLabel"><span class="stockIcon">⬡</span><span id="stockLocationLabel">Достапност · Сите локации</span></div><div id="godiStatus" class="stockState">Непотврдено</div></div><button class="offerAddDetail" onclick="addCurrentToOffer()">＋ Додај во корпа</button><div class="productQuickActions"><button class="secondary" onclick="SetecApp.openCompare()">⇄ Спореди</button><button class="secondary" onclick="shareProductQr()">↗ Сподели</button></div><p id="offerAddFeedback" class="offerFeedback" aria-live="polite"></p><details class="compactSection"><summary>Достапност во други продавници</summary><div id="stockLocations" class="stockLocations" aria-live="polite">Отвори производ за проверка на достапноста.</div></details>
 <button class="official" onclick="SetecApp.openOfficial(currentProduct.url)">Провери на официјалниот Setec ↗</button><p class="small">Се прикажуваат само локации што се прочитани од официјалната проверка. Ако податоците не се целосни, статусот останува непотврден.</p>
-<details class="detailTool" style="margin:10px 0;padding:12px;border-radius:12px"><summary style="cursor:pointer;display:list-item;font-weight:700;padding:7px 4px;user-select:none">▤ Ценовни етикети <span style="font-size:12px;font-weight:400;opacity:.75">· отвори / сокриј</span></summary><div style="padding-top:10px"><p class="small" style="margin:5px 0 10px">Еден производ на посебен A4 лист, со празен простор околу ценовникот и QR-код.</p><label for="labelDiscount" class="small" style="display:block;margin:8px 0 5px">Попуст (%) — внеси рачно</label><input id="labelDiscount" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="Автоматски" style="width:100%;padding:9px;border:1px solid #d9dce3;border-radius:8px"><p class="small">Пример: 20 = ДО 20% ПОПУСТ. Празно = автоматски, 0 = без ознака.</p><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="secondary" onclick="exportPriceLabel('promo')">Промо</button><button class="secondary" onclick="exportPriceLabel('club')">Клуб</button></div><div style="margin-top:10px;border-top:1px solid #e5e6eb;padding-top:10px"><b style="font-size:13px">Директно печатење</b><div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px"><button class="secondary" onclick="exportPriceLabel('promo',true)">🖨 Промо</button><button class="secondary" onclick="exportPriceLabel('club',true)">🖨 Клуб</button></div></div><div style="margin-top:12px;border-top:1px solid #e5e6eb;padding-top:12px"><b>Дополнителни A4 дизајни</b><p class="small">Секој дизајн може да се зачува како PDF или да се печати директно.</p>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
-<button class="secondary" onclick="exportPriceLabel('photo')">▧ Со слика · PDF</button>
-<button class="secondary" onclick="exportPriceLabel('photo',true)">🖨 Со слика</button>
-<button class="secondary" onclick="exportPriceLabel('specs')">▤ Спецификации · PDF</button>
-<button class="secondary" onclick="exportPriceLabel('specs',true)">🖨 Спецификации</button>
-
-</div>
-<label class="small" for="labelSpecs" style="display:block;margin:11px 0 5px">Потврдени спецификации (по една во ред)</label>
-<textarea id="labelSpecs" rows="3" placeholder="Процесор: ...&#10;RAM: ...&#10;SSD: ..." style="width:100%;padding:9px;border:1px solid #d9dce3;border-radius:8px"></textarea>
-</div><p id="priceLabelFeedback" class="small" aria-live="polite"></p></div></details>
-<button class="secondary" style="width:100%;margin:8px 0" onclick="showProductQr()">▦ QR-код за производот</button><div id="productQrBox" class="detailTool hidden" style="text-align:center"><img id="productQrImage" alt="QR-код за производот" style="width:240px;max-width:100%;background:white;padding:10px;border-radius:12px"><p id="productQrStatus" class="small"></p><button class="secondary" onclick="shareProductQr()">Сподели линк</button><button class="secondary" onclick="copyProductQr()">Копирај линк</button></div>
-<details class="compactSection"><summary>Опис и спецификации</summary><section id="officialSetecDescription" class="setecDescription" aria-live="polite"><h3>Опис од SETEC</h3><div id="setecDescriptionText" class="setecDescriptionText">Се вчитува официјалниот опис…</div><div id="setecSpecificationsText" class="setecDescriptionText hidden"></div></section><div id="manufacturerSpecs" class="detailTool"></div></details><button class="official" onclick="retrySameSku()">⌕ Барај повторно со истата шифра</button></section>
+<details class="compactSection"><summary>Опис и спецификации</summary><section id="officialSetecDescription" class="setecDescription" aria-live="polite"><h3>Опис од SETEC</h3><div id="setecDescriptionText" class="setecDescriptionText">Се вчитува официјалниот опис…</div><div id="setecSpecificationsText" class="setecDescriptionText hidden"></div></section><div id="manufacturerSpecs" class="detailTool"></div></details></section>
 <p class="mutedFoot">Неофицијална апликација. Податоците за производите се преземаат од Setec.mk. Автоматската достапност во Годи сè уште не е потврдена.</p>
 </main>
 <nav class="tabs" aria-label="Главна навигација">
@@ -1268,26 +1255,9 @@ window.showStoreAvailability=function(raw){
  }catch(e){window.showGodiStatus('unknown')}
 };
 function renderSetecDescription(p){const desc=$('setecDescriptionText'),spec=$('setecSpecificationsText');if(!desc||!spec)return;const d=String(p?.officialDescription||'').trim(),s=String(p?.specifications||'').trim();desc.textContent=!p?'Се вчитува официјалниот опис…':d||'Нема достапен официјален опис на Setec.mk.';spec.textContent=s?'Карактеристики од SETEC:\n'+s:'';spec.classList.toggle('hidden',!s)}
-function openProduct(p){renderProductTrail([]);categoryProductReturn=null;releaseUiOverlays();document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch(e){d.removeAttribute('open')}});closeProductImage();document.body.style.pointerEvents='';observeClubPrice(p);$('productQrBox').classList.add('hidden');$('productQrImage').removeAttribute('src');updateRecentProduct(p);document.body.classList.toggle('availabilityOnly',availabilityOnly);window.exactStock=null;window.verifiedStockStores=[];renderStockLocations();$("dashboard").classList.add("hidden");manufacturerLink(p);currentProduct=p;renderSetecDescription(null);if($('labelDiscount'))$('labelDiscount').value='';if($('labelSpecs'))$('labelSpecs').value='';$('detail').classList.remove('hidden');$('resultsPanel').classList.add('hidden');$('status').classList.add('hidden');$('ptitle').textContent=p.name||'Производ';$('psku').textContent=p.sku?'Шифра: '+p.sku:(lastScannedSku&&lastQuery===lastScannedSku?'Скенирана шифра: '+lastScannedSku+' · непотврдена':'Ја вчитувам шифрата…');$('godiStatus').textContent='Непотврдено';$('godiStatus').className='stockState';setHero(p.img);renderProductPrices(p);renderWarranty(p);window.scrollTo(0,0);SetecApp.openProduct(p.url)}
+function openProduct(p){renderProductTrail([]);categoryProductReturn=null;releaseUiOverlays();document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch(e){d.removeAttribute('open')}});closeProductImage();document.body.style.pointerEvents='';observeClubPrice(p);updateRecentProduct(p);document.body.classList.toggle('availabilityOnly',availabilityOnly);window.exactStock=null;window.verifiedStockStores=[];renderStockLocations();$("dashboard").classList.add("hidden");manufacturerLink(p);currentProduct=p;renderSetecDescription(null);$('detail').classList.remove('hidden');$('resultsPanel').classList.add('hidden');$('status').classList.add('hidden');$('ptitle').textContent=p.name||'Производ';$('psku').textContent=p.sku?'Шифра: '+p.sku:(lastScannedSku&&lastQuery===lastScannedSku?'Скенирана шифра: '+lastScannedSku+' · непотврдена':'Ја вчитувам шифрата…');$('godiStatus').textContent='Непотврдено';$('godiStatus').className='stockState';setHero(p.img);renderProductPrices(p);renderWarranty(p);window.scrollTo(0,0);SetecApp.openProduct(p.url)}
 let photoZoom=1,photoStartDist=0,photoStartZoom=1;
 function closeProductImage(){const v=$('imageViewer');v.classList.add('hidden');$('viewerPhoto').removeAttribute('src');document.body.style.overflow='';}
-function exportPriceLabel(kind,printNow=false){
- const p=currentProduct||{};
- const regular=String(p.regularPrice||'').trim(),club=String(p.clubPrice||'').trim();
- if(!p.name){$('priceLabelFeedback').textContent='Прво отвори производ.';return;}
- const discount=$('labelDiscount').value.trim();
- if(discount!==''&&(!/^\d{1,3}$/.test(discount)||Number(discount)>100)){$('priceLabelFeedback').textContent='Внеси цел процент од 0 до 100.';return;}
- try{
-  const payload={name:p.name||'',sku:p.sku||'',url:validUrl(p.url)?p.url:'',regular,club,kind,discount,
-    img:safeImage(p.img),specs:$('labelSpecs').value.trim()};
-  $('priceLabelFeedback').textContent=printNow?'Се отвора печатење…':'Избери каде да го зачуваш PDF.';
-  if(printNow)SetecApp.printPriceLabel(JSON.stringify(payload));
-  else SetecApp.exportPriceLabel(JSON.stringify(payload));
- }catch(e){$('priceLabelFeedback').textContent='Неуспешен извоз: '+e.message;}
-}
-function showProductQr(){const url=String(currentProduct&&currentProduct.url||'');if(!/^https:\/\/(?:www\.)?setec\.mk\/products\//i.test(url)){alert('Нема потврден линк за овој производ.');return;}$('productQrBox').classList.remove('hidden');$('productQrStatus').textContent='Се генерира QR-код…';SetecApp.generateProductQr(url)}
-window.onProductQrReady=function(url,data){if(!currentProduct||currentProduct.url!==url)return;$('productQrImage').src=data;$('productQrStatus').textContent='Скенирај го QR-кодот за да се отвори производот на Setec.mk.'};
-window.onProductQrError=function(message){$('productQrStatus').textContent=message};
 function copyProductQr(){if(currentProduct&&currentProduct.url)SetecApp.copyText(currentProduct.url)}
 function shareProductQr(){const url=currentProduct&&currentProduct.url;if(!url)return;if(navigator.share)navigator.share({title:currentProduct.name||'SETEC производ',url}).catch(()=>{});else copyProductQr()}
 let preparedImageUrl='',preparedImageData='',preparedAutoRotate=false,preparedVerified=false;
