@@ -15,8 +15,9 @@
     <application
         android:allowBackup="false"
         android:label="${appLabel}"
-        android:icon="@drawable/ic_setec_sifri"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:icon="@mipmap/aurora_launcher"
+        android:roundIcon="@mipmap/aurora_launcher"
+        android:theme="@style/AuroraBlack"
         android:usesCleartextTraffic="false">
         <provider
             android:name="androidx.core.content.FileProvider"

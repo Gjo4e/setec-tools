@@ -10,10 +10,10 @@ final class Aurora {
     static final int BLACK=0xFF06070A, PANEL=0xFF15151D, MINT=0xFF81E6D3, LILAC=0xFFCEAFFF;
     static boolean enabled(Context context) {
         return context.getSharedPreferences("setec_preferences",Context.MODE_PRIVATE)
-                .getBoolean("aurora_black",false);
+                .getBoolean("aurora_black",true);
     }
     static void prepare(Activity a) {
-        if(enabled(a)) a.setTheme(R.style.AuroraBlack);
+        a.setTheme(enabled(a) ? R.style.AuroraBlack : android.R.style.Theme_Material_Light_NoActionBar);
     }
     static AlertDialog.Builder dialog(Activity a) {
         return enabled(a) ? new AlertDialog.Builder(a,R.style.AuroraDialog) : new AlertDialog.Builder(a);
