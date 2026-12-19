@@ -48,7 +48,7 @@ public final class CompareModelsActivity extends ComponentActivity {
     private static final int ORANGE=0xFF279DFF;
     private int INK=0xFF202531;
     private boolean darkMode=false;
-    private int theme(int light,int dark){return darkMode?dark:light;}
+    private int theme(int light,int dark){return Aurora.enabled(this)?Aurora.palette(dark):darkMode?dark:light;}
     private final Product[] products=new Product[2];
     private final Button[] scanButtons=new Button[2];
     private final Button[] manualButtons=new Button[2];
@@ -148,6 +148,7 @@ public final class CompareModelsActivity extends ComponentActivity {
     }
 
     @Override public void onCreate(Bundle state){
+        Aurora.prepare(this);
         super.onCreate(state);
         darkMode=getSharedPreferences("setec_preferences",MODE_PRIVATE).getBoolean("dark_theme",false);
         INK=theme(0xFF172C44,0xFFEAF5FF);
@@ -430,7 +431,7 @@ public final class CompareModelsActivity extends ComponentActivity {
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
         input.setHint("пр. 84554");
         input.setPadding(dp(17),dp(12),dp(17),dp(12));
-        AlertDialog dialog=new AlertDialog.Builder(this)
+        AlertDialog dialog=Aurora.dialog(this)
             .setTitle("SETEC шифра – модел "+(slot+1))
             .setMessage("Внеси 4–8 цифри. Ќе го проверам производот, цената и описот на Setec.mk.")
             .setView(input)
@@ -483,7 +484,7 @@ public final class CompareModelsActivity extends ComponentActivity {
         if(!p.stock.startsWith("Има во SETEC: "))return p.stock;
         return "✓ Достапен во "+p.stock.substring(14).split(",").length+" салони · Види";
     }
-    private void showStores(Product p){if(p!=null)new AlertDialog.Builder(this).setTitle("Достапност во SETEC").setMessage(p.stock.replace(", ","\n")).setPositiveButton("Затвори",null).show();}
+    private void showStores(Product p){if(p!=null)Aurora.dialog(this).setTitle("Достапност во SETEC").setMessage(p.stock.replace(", ","\n")).setPositiveButton("Затвори",null).show();}
     private LinearLayout resultCard(Product p){
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(10),dp(10),dp(10),dp(10));card.setBackground(gradient(theme(0xFFFFFFFF,0xFF17283D),theme(0xFFF2F7FC,0xFF101A29),theme(0xFFD3E0EE,0xFF314A68),14));
         android.widget.ImageView img=new android.widget.ImageView(this);img.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);card.addView(img,new LinearLayout.LayoutParams(-1,dp(110)));loadPhoto(img,p);
@@ -682,7 +683,7 @@ public final class CompareModelsActivity extends ComponentActivity {
         GradientDrawable background=new GradientDrawable();
         background.setColor(different?theme(0xFFDDF3F2,0xFF163B4B):theme(0xFFF2F7FC,0xFF142335));
         background.setCornerRadius(dp(10));
-        background.setStroke(dp(1),different?0xFF16B8B1:0xFF2C4A65);
+        background.setStroke(dp(1),Aurora.enabled(this)?(different?Aurora.MINT:0xFF493B59):different?0xFF16B8B1:0xFF2C4A65);
         tv.setBackground(background);
         return tv;
     }
@@ -739,7 +740,7 @@ public final class CompareModelsActivity extends ComponentActivity {
         b.setTextColor(Color.WHITE);
         b.setTypeface(null,Typeface.BOLD);
         if(!darkMode&&(bg==0xFF1A3550||bg==0xFF26334A||bg==0xFF19354F||bg==0xFFEAF2FC)){b.setTextColor(0xFF19466F);bg=0xFFE0ECFA;}
-        b.setBackgroundTintList(ColorStateList.valueOf(bg));
+        b.setBackgroundTintList(ColorStateList.valueOf(bg)); Aurora.button(b,bg);
         return b;
     }
 
@@ -778,7 +779,7 @@ public final class CompareModelsActivity extends ComponentActivity {
     }
     private void configureAi(){
         EditText input=new EditText(this);input.setInputType(129);input.setHint("gsk_...");
-        new AlertDialog.Builder(this).setTitle("Groq API клуч").setMessage("За AI анализа се испраќаат спецификации и цени на избраните производи до Groq.").setView(input).setNegativeButton("Откажи",null).setPositiveButton("Зачувај",(d,w)->{try{String k=input.getText().toString().trim();if(!k.startsWith("gsk_"))throw new Exception();javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");c.init(javax.crypto.Cipher.ENCRYPT_MODE,aiKey());getSharedPreferences("setec_ai",MODE_PRIVATE).edit().putString("iv",android.util.Base64.encodeToString(c.getIV(),2)).putString("data",android.util.Base64.encodeToString(c.doFinal(k.getBytes(java.nio.charset.StandardCharsets.UTF_8)),2)).apply();}catch(Exception e){android.widget.Toast.makeText(this,"Невалиден клуч",0).show();}}).show();
+        Aurora.dialog(this).setTitle("Groq API клуч").setMessage("За AI анализа се испраќаат спецификации и цени на избраните производи до Groq.").setView(input).setNegativeButton("Откажи",null).setPositiveButton("Зачувај",(d,w)->{try{String k=input.getText().toString().trim();if(!k.startsWith("gsk_"))throw new Exception();javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");c.init(javax.crypto.Cipher.ENCRYPT_MODE,aiKey());getSharedPreferences("setec_ai",MODE_PRIVATE).edit().putString("iv",android.util.Base64.encodeToString(c.getIV(),2)).putString("data",android.util.Base64.encodeToString(c.doFinal(k.getBytes(java.nio.charset.StandardCharsets.UTF_8)),2)).apply();}catch(Exception e){android.widget.Toast.makeText(this,"Невалиден клуч",0).show();}}).show();
     }
     private int dp(int n){
         return Math.round(getResources().getDisplayMetrics().density*n);

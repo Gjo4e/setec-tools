@@ -1,0 +1,15 @@
+<resources>
+    <style name="AuroraBlack" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#06070A</item>
+        <item name="android:colorAccent">#CEAFFF</item>
+        <item name="android:colorPrimary">#15151D</item>
+        <item name="android:colorPrimaryDark">#06070A</item>
+        <item name="android:alertDialogTheme">@style/AuroraDialog</item>
+    </style>
+    <style name="AuroraDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#81E6D3</item>
+        <item name="android:colorBackground">#15151D</item>
+        <item name="android:textColorPrimary">#FAF9FF</item>
+        <item name="android:textColorSecondary">#C9C6D5</item>
+    </style>
+</resources>

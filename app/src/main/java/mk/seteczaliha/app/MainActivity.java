@@ -71,10 +71,11 @@ public final class MainActivity extends ComponentActivity {
 
     @Override @SuppressLint({"SetJavaScriptEnabled","JavascriptInterface"})
     public void onCreate(Bundle state) {
+        Aurora.prepare(this);
         super.onCreate(state);
         updater=new AppUpdater(this);
         handler.postDelayed(()->updater.check(false),2500);
-        getWindow().setStatusBarColor(Color.rgb(8,13,20));
+        getWindow().setStatusBarColor(Aurora.enabled(this)?Aurora.BLACK:Color.rgb(8,13,20));
         getWindow().setNavigationBarColor(Color.BLACK);
         scannerLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
             if (result.getResultCode() == RESULT_OK && result.getData() != null) {
@@ -134,7 +135,7 @@ public final class MainActivity extends ComponentActivity {
                 new ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
                 uri -> saveOfferFile(uri, false));
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(8,13,20));
+        root.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:Color.rgb(8,13,20));
         // Android 15 edge-to-edge: keep the header below status icons and bottom dock above system navigation.
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -245,7 +246,7 @@ public final class MainActivity extends ComponentActivity {
         root.addView(categoryMerchant,new FrameLayout.LayoutParams(-1,-1));
 
         ui = new WebView(this);
-        ui.setBackgroundColor(Color.rgb(247,248,250));
+        ui.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:Color.rgb(247,248,250));
         ui.getSettings().setJavaScriptEnabled(true);
         ui.getSettings().setDomStorageEnabled(true);
         ui.getSettings().setAllowFileAccess(true);
@@ -793,7 +794,16 @@ public final class MainActivity extends ComponentActivity {
             });
         }
         @JavascriptInterface public void setTheme(String theme) {
-            getSharedPreferences("setec_preferences",MODE_PRIVATE).edit().putBoolean("dark_theme","dark".equals(theme)).apply();
+            boolean aurora="aurora".equals(theme);
+            boolean changed=aurora!=Aurora.enabled(MainActivity.this);
+            getSharedPreferences("setec_preferences",MODE_PRIVATE).edit()
+                .putBoolean("dark_theme",aurora || "dark".equals(theme))
+                .putBoolean("aurora_black",aurora).apply();
+            if(changed) runOnUiThread(()->{
+                getWindow().setStatusBarColor(aurora?Aurora.BLACK:Color.rgb(8,13,20));
+                if(ui!=null) ui.setBackgroundColor(aurora?Aurora.BLACK:Color.rgb(247,248,250));
+                SetecWidget.refresh(MainActivity.this);
+            });
         }
         @JavascriptInterface public void openCompare() {
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, CompareModelsActivity.class)));

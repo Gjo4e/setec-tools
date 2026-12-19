@@ -60,6 +60,7 @@ public final class ScannerActivity extends ComponentActivity {
     private long previousReadMs = 0;
 
     @Override public void onCreate(Bundle state) {
+        Aurora.prepare(this);
         super.onCreate(state);
         modelMode=getIntent().getBooleanExtra(EXTRA_SCAN_MODEL,false);
         cameraPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -81,7 +82,7 @@ public final class ScannerActivity extends ComponentActivity {
         GradientDrawable guide = new GradientDrawable();
         guide.setColor(Color.TRANSPARENT);
         guide.setCornerRadius(dp(14));
-        guide.setStroke(dp(3), ORANGE);
+        guide.setStroke(dp(3),Aurora.enabled(this)?Aurora.MINT:ORANGE);
         scanGuide.setBackground(guide);
         FrameLayout.LayoutParams guideParams = new FrameLayout.LayoutParams(
                 -1, dp(140), Gravity.CENTER);
@@ -92,7 +93,7 @@ public final class ScannerActivity extends ComponentActivity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setPadding(dp(20),dp(20),dp(20),dp(18));
-        top.setBackgroundColor(0xF00C1C30);
+        top.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:0xF00C1C30);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1,-2, Gravity.TOP);
         root.addView(top, tp);
         TextView title = new TextView(this);
@@ -107,7 +108,7 @@ public final class ScannerActivity extends ComponentActivity {
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.VERTICAL);
         bottom.setPadding(dp(20),dp(17),dp(20),dp(20));
-        bottom.setBackgroundColor(0xF00C1C30);
+        bottom.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:0xF00C1C30);
         root.addView(bottom, new FrameLayout.LayoutParams(-1,-2, Gravity.BOTTOM));
         detected = new TextView(this);
         detected.setText(modelMode?"Барам модел…":"Барам шифра…");detected.setTextColor(Color.WHITE);
@@ -159,7 +160,7 @@ public final class ScannerActivity extends ComponentActivity {
     }
     private Button makeButton(String name,int color) {
         Button b=new Button(this);b.setText(name);b.setTextColor(Color.WHITE);b.setTextSize(14);
-        b.setAllCaps(false);b.setBackgroundTintList(ColorStateList.valueOf(color));return b;
+        b.setAllCaps(false);b.setBackgroundTintList(ColorStateList.valueOf(color)); Aurora.button(b,color);return b;
     }
     private void recognize(ImageProxy proxy) {
         if (completed || !busy.compareAndSet(false,true)) { proxy.close(); return; }
@@ -225,7 +226,7 @@ public final class ScannerActivity extends ComponentActivity {
         input.setInputType(modelMode?InputType.TYPE_CLASS_TEXT:InputType.TYPE_CLASS_NUMBER);
         input.setHint(modelMode?"Пр. MF205W100BA30/W-BK":"Пр. 12959");
         input.setText(lastSku==null?"":lastSku);
-        new AlertDialog.Builder(this).setTitle(modelMode?"Модел на производот":"Шифра на производот")
+        Aurora.dialog(this).setTitle(modelMode?"Модел на производот":"Шифра на производот")
             .setMessage(modelMode?"Внеси го точниот модел од етикетата.":"Внеси го бројот до „Шифра:“ — не цената.")
             .setView(input)
             .setNegativeButton("Откажи",(d,w)->{})

@@ -46,7 +46,7 @@ final class AppUpdater {
                 ui(()->{
                     busy=false;
                     if(version<=current){if(manual)toast("Ја користиш најновата верзија.");return;}
-                    new AlertDialog.Builder(activity).setTitle("Достапно е ажурирање")
+                    Aurora.dialog(activity).setTitle("Достапно е ажурирање")
                         .setMessage("Верзија "+m.optString("versionName")+"\n\n"+m.optString("notes","Подобрувања и поправки."))
                         .setNegativeButton("Подоцна",null)
                         .setPositiveButton("Ажурирај сега",(d,w)->download(asset,version)).show();
@@ -57,7 +57,7 @@ final class AppUpdater {
     private void download(JSONObject asset,long version){
         if(busy)return;
         if(!activity.getPackageManager().canRequestPackageInstalls()){
-            new AlertDialog.Builder(activity).setTitle("Дозвола за ажурирање")
+            Aurora.dialog(activity).setTitle("Дозвола за ажурирање")
                 .setMessage("Android бара дозвола за инсталирање од Setec Tools. По дозволувањето, повторно притисни Провери за ажурирање.")
                 .setNegativeButton("Откажи",null).setPositiveButton("Поставки",(d,w)->activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName())))).show();
             return;

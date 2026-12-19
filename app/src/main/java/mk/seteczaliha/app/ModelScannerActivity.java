@@ -112,12 +112,13 @@ public final class ModelScannerActivity extends ComponentActivity {
     private ActivityResultLauncher<String> cameraPermission;
 
     @Override public void onCreate(Bundle state) {
+        Aurora.prepare(this);
         super.onCreate(state);
         comparePicker=getIntent().getBooleanExtra("compare_pick",false);
         compareSlot=getIntent().getIntExtra("compare_slot",1);
         compareSkuRequested=getIntent().getStringExtra("compare_sku");
         if(compareSkuRequested==null||!compareSkuRequested.matches("[0-9]{4,8}"))compareSkuRequested="";
-        getWindow().setStatusBarColor(0xFF1C1C21);
+        getWindow().setStatusBarColor(Aurora.enabled(this)?Aurora.BLACK:0xFF1C1C21);
         getWindow().setNavigationBarColor(Color.BLACK);
 
         cameraPermission = registerForActivityResult(
@@ -126,7 +127,7 @@ public final class ModelScannerActivity extends ComponentActivity {
         );
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(0xFFF7F8FB);
+        page.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:0xFFF7F8FB);
         // Keep Setec's dynamic catalog in an independent full-width WebView.
         // This never navigates the app away from the model results screen.
         FrameLayout appRoot=new FrameLayout(this);
@@ -176,7 +177,7 @@ public final class ModelScannerActivity extends ComponentActivity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(12),dp(10),dp(12),dp(10));
-        header.setBackgroundColor(0xFF1C1C21);
+        header.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:0xFF1C1C21);
         page.addView(header);
         Button back = button("‹ Назад",0xFF3C3C43);
         header.addView(back,new LinearLayout.LayoutParams(dp(92),dp(44)));
@@ -196,7 +197,7 @@ public final class ModelScannerActivity extends ComponentActivity {
         GradientDrawable border = new GradientDrawable();
         border.setColor(0x11000000);
         border.setCornerRadius(dp(13));
-        border.setStroke(dp(3),ORANGE);
+        border.setStroke(dp(3),Aurora.enabled(this)?Aurora.MINT:ORANGE);
         frame.setBackground(border);
         FrameLayout.LayoutParams frameParams = new FrameLayout.LayoutParams(-1,dp(115),Gravity.CENTER);
         frameParams.leftMargin=dp(22);frameParams.rightMargin=dp(22);
@@ -205,7 +206,7 @@ public final class ModelScannerActivity extends ComponentActivity {
         LinearLayout captureRow = new LinearLayout(this);
         captureRow.setGravity(Gravity.CENTER_VERTICAL);
         captureRow.setPadding(dp(14),dp(8),dp(14),dp(8));
-        captureRow.setBackgroundColor(0xFFF7F8FB);
+        captureRow.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:0xFFF7F8FB);
         page.addView(captureRow);
         scanButton = button("▣ SCAN · Сними модел",ORANGE);
         captureRow.addView(scanButton,new LinearLayout.LayoutParams(-1,dp(53)));
@@ -401,7 +402,7 @@ public final class ModelScannerActivity extends ComponentActivity {
         for(ModelNameParser.Candidate candidate:options){
             final String name=candidate.model;
             Button choice=button("✓ "+name,0xFFE9EDF3);
-            choice.setTextColor(INK);
+            choice.setTextColor(Aurora.enabled(choice.getContext())?Aurora.MINT:INK);
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
             params.topMargin=dp(5);
             params.height=dp(49);
@@ -638,7 +639,7 @@ public final class ModelScannerActivity extends ComponentActivity {
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(12),dp(11),dp(12),dp(12));
             GradientDrawable bg=new GradientDrawable();
-            bg.setColor(Color.WHITE);
+            bg.setColor(Aurora.enabled(this)?Aurora.PANEL:Color.WHITE);
             bg.setCornerRadius(dp(9));
             bg.setStroke(dp(1),0xFFE0E5EC);
             card.setBackground(bg);
@@ -1106,7 +1107,7 @@ public final class ModelScannerActivity extends ComponentActivity {
                         JSONObject match=matches.get(i);
                         final String name=match.optString("name"),url=match.optString("url");
                         Button choice=button("✓ "+name,0xFFE9EDF3);
-                        choice.setTextColor(INK);
+                        choice.setTextColor(Aurora.enabled(choice.getContext())?Aurora.MINT:INK);
                         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
                         lp.topMargin=dp(5);
                         setecOptions.addView(choice,lp);
@@ -1280,12 +1281,12 @@ public final class ModelScannerActivity extends ComponentActivity {
         Button b=new Button(this);
         b.setText(text);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(null,Typeface.BOLD);
         b.setTextColor(Color.WHITE);
-        b.setBackgroundTintList(ColorStateList.valueOf(background));
+        b.setBackgroundTintList(ColorStateList.valueOf(background)); Aurora.button(b,background);
         return b;
     }
     private TextView label(String message,int size,boolean bold,int color){
         TextView v=new TextView(this);v.setText(message);v.setTextSize(size);
-        v.setTextColor(color);v.setLineSpacing(dp(2),1.0f);
+        v.setTextColor(Aurora.enabled(this)?(color==INK||color==Color.WHITE?Color.WHITE:color==0xFFDE741D?Aurora.MINT:0xFFCEC6E0):color);v.setLineSpacing(dp(2),1.0f);
         if(bold)v.setTypeface(null,Typeface.BOLD);
         return v;
     }

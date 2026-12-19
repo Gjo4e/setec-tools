@@ -545,7 +545,7 @@ body:not(.dark) #phDialog .phProduct,body:not(.dark) #phDialog .phMetric,body:no
 body:not(.dark) #phDialog .phHead small,body:not(.dark) #phDialog .phMetric:first-child strong{color:#125fa8}
 body:not(.dark) #phDialog .phEmpty,body:not(.dark) #phDialog .phToolbar,body:not(.dark) #phDialog .phDates,body:not(.dark) #phDialog .phProductInfo small,body:not(.dark) #phDialog .phMetric small{color:#49627d}
 body:not(.dark) #phDialog .phLog{color:#29445f;border-color:#d4e1ef}
-</style></head>
+</style><link rel="stylesheet" href="aurora.css"></head>
 <body><header class="head"><div class="brand"><svg class="setecS" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sGlow" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#7bd6ff"/><stop offset=".52" stop-color="#258dff"/><stop offset="1" stop-color="#2551db"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="17" fill="#102744" stroke="#397dc7" stroke-width="1.5"/><path d="M46 18c-7-6-21-6-28 1-7 7-4 15 7 17l12 2c9 2 8 9 0 11-8 2-17 0-23-5" fill="none" stroke="url(#sGlow)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 12l5 4-6 6M19 50l-5-4 6-6" fill="none" stroke="#9ce8ff" stroke-width="2.5" stroke-linecap="round"/></svg><span class="brandText">Setec <span class="brandTools">Tools</span></span></div><p class="notOfficial">Неофицијална алатка за SETEC производи</p></header>
 
 <main class="wrap">
@@ -600,7 +600,7 @@ body:not(.dark) #phDialog .phLog{color:#29445f;border-color:#d4e1ef}
 </section>
 <section id="settingsPanel" class="settingsPanel hidden">
 <div class="settingsTop"><button onclick="closeSettings()" class="settingsBack">‹ Назад</button><strong>Поставки</strong></div>
-<div class="settingsGroup"><h3>◉ Изглед</h3><div class="settingsRow"><div><b>Тема</b><small>Изглед на целата апликација</small></div><select id="settingsTheme" onchange="setThemePreference(this.value)"><option value="system">Како телефонот</option><option value="dark">Темна</option><option value="amoled">AMOLED црна</option><option value="light">Светла</option></select></div></div>
+<div class="settingsGroup"><h3>◉ Изглед</h3><div class="settingsRow"><div><b>Тема</b><small>Изглед на целата апликација</small></div><select id="settingsTheme" onchange="setThemePreference(this.value)"><option value="system">Како телефонот</option><option value="dark">Темна</option><option value="aurora">Aurora Black</option><option value="amoled">AMOLED црна</option><option value="light">Светла</option></select></div></div>
 <div class="settingsGroup"><h3>⌕ Пребарување</h3><label class="settingsRow"><div><b>Зачувај последни пребарувања</b><small>Историјата останува на овој телефон</small></div><input id="settingsHistory" type="checkbox" onchange="setHistoryEnabled(this.checked)"></label><div class="settingsRow"><div><b>Избриши историја</b><small>Ги отстранува зачуваните пребарувања</small></div><button onclick="clearRecent();showSettingsMessage('Историјата е избришана.')">Избриши</button></div></div>
 <div class="settingsGroup"><h3>⌾ Општо</h3><div class="settingsRow"><div><b>Стандардна локација</b><small>Филтрирај ги проверените локации во сите пребарувања</small></div><select id="settingsLocation" onchange="setStockLocation(this.value)"><option value="all">Сите</option><option value="godi">Годи</option><option value="warehouse">Главен Магацин</option></select></div><label class="settingsRow"><div><b>Информации за проверки</b><small>Прикажувај потсетување за непотврдена залиха</small></div><input id="settingsNotices" type="checkbox" onchange="saveSetting('notices',this.checked?'1':'0');applyNotices()"></label></div>
 <div class="settingsGroup"><h3>ⓘ За апликацијата</h3><div class="settingsGroup"><h3>Ажурирање</h3><div class="settingsRow"><div><b>Провери за ажурирање</b><small>Преземи нова верзија директно во Setec Tools.</small></div><button onclick="SetecApp.checkAppUpdate()">Провери</button></div></div><div class="settingsAbout"><svg class="setecS" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="sGlow" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#7bd6ff"/><stop offset=".52" stop-color="#258dff"/><stop offset="1" stop-color="#2551db"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="17" fill="#102744" stroke="#397dc7" stroke-width="1.5"/><path d="M46 18c-7-6-21-6-28 1-7 7-4 15 7 17l12 2c9 2 8 9 0 11-8 2-17 0-23-5" fill="none" stroke="url(#sGlow)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 12l5 4-6 6M19 50l-5-4 6-6" fill="none" stroke="#9ce8ff" stroke-width="2.5" stroke-linecap="round"/></svg><strong>SETEC TOOLS</strong><span id="installedAppVersion">Верзија 7.2</span><script>try{document.getElementById('installedAppVersion').textContent='Верзија '+SetecApp.getAppVersion();}catch(e){}</script><p>Брза, едноставна и практична алатка за пребарување и проверка на SETEC производи.</p><b>Изработено од gjo4e</b><small>Неофицијална апликација, независна од Setec.</small></div></div>
@@ -668,8 +668,7 @@ function renderRecent(){const host=$('dashRecent');host.replaceChildren();const 
 function clearRecent(){try{localStorage.removeItem('setec_recent_searches')}catch(e){}renderRecent()}
 function toggleTheme(){setThemePreference(document.body.classList.contains('dark')?'light':'dark')}
 function updateThemeButton(){const b=$('themeToggle');if(b)b.textContent=document.body.classList.contains('dark')?'☀ Светла':'🌙 Темна'}
-try{if(['dark','amoled'].includes(localStorage.getItem('setec_theme')))document.body.classList.add('dark');if(localStorage.getItem('setec_theme')==='amoled')document.body.classList.add('amoled')}catch(e){}
-updateThemeButton();try{SetecApp.setTheme(document.body.classList.contains('dark')?'dark':'light')}catch(e){}
+applyTheme(setting('theme','system'));
 let settingsOpen=false,previousTab='scan';
 function setting(key,fallback){try{const x=localStorage.getItem('setec_setting_'+key);return x===null?fallback:x}catch(e){return fallback}}
 function saveSetting(key,value){try{localStorage.setItem('setec_setting_'+key,value)}catch(e){}}
@@ -1050,7 +1049,15 @@ function closeSettings(){$('settingsTab').classList.remove('active');settingsOpe
 function showSettingsMessage(msg){$('settingsMessage').textContent=msg}
 function setHistoryEnabled(on){saveSetting('history',on?'1':'0');if(!on)clearRecent()}
 function applyNotices(){const e=document.querySelector('.mutedFoot');if(e)e.classList.toggle('hidden',setting('notices','1')==='0')}
-function setThemePreference(value){saveSetting('theme',value);const dark=value==='amoled'||value==='dark'||(value==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.body.classList.toggle('dark',dark);document.body.classList.toggle('amoled',value==='amoled');try{localStorage.setItem('setec_theme',value==='amoled'?'amoled':dark?'dark':'light');SetecApp.setTheme(dark?'dark':'light')}catch(e){}updateThemeButton()}
+function setThemePreference(value){saveSetting('theme',value);applyTheme(value)}
+function applyTheme(value){
+ const dark=['amoled','aurora','dark'].includes(value)||(value==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+ const resolved=['amoled','aurora'].includes(value)?value:dark?'dark':'light';
+ for(const name of ['dark','amoled','aurora'])document.body.classList.toggle(name,name==='dark'?!!dark:resolved===name);
+ try{localStorage.setItem('setec_theme',resolved)}catch(e){}
+ try{SetecApp.setTheme(resolved==='aurora'?'aurora':dark?'dark':'light')}catch(e){}
+ updateThemeButton();
+}
 function openReleasePage(){try{SetecApp.openReleasePage()}catch(e){showSettingsMessage('Отвори github.com/Gjo4e/setec-zaliha/actions во прелистувач.')}}
 let availabilityOnly=false;
 function closeScanChoices(){const dialog=$('scanChoices');if(dialog&&dialog.open)dialog.close();}
@@ -1216,7 +1223,7 @@ function renderStockLocations(){
   if(Number.isFinite(exact.total))container.appendChild(elem('div','','Вкупна веб-залиха: '+exact.total+' пар.'));
   for(const x of [...rows].sort((a,b)=>b.quantity-a.quantity)){
    const row=elem('div','stockStoreItem',x.name+' · '+x.quantity+' пар.');
-   row.style.color=x.quantity===0?'#e65b5b':x.quantity===1?'#d99a38':'#23a65b';container.appendChild(row);
+   row.dataset.availability=x.quantity===0?'no':x.quantity===1?'low':'yes';row.style.color=x.quantity===0?'#e65b5b':x.quantity===1?'#d99a38':'#23a65b';container.appendChild(row);
   }
   container.appendChild(elem('div','small','Според последната синхронизација на SETEC.'));
   status.className='stockState';

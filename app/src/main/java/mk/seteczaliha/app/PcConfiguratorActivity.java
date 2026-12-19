@@ -40,8 +40,9 @@ public final class PcConfiguratorActivity extends ComponentActivity {
 
     @Override @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     public void onCreate(Bundle savedState) {
+        Aurora.prepare(this);
         super.onCreate(savedState);
-        getWindow().setStatusBarColor(Color.rgb(29, 28, 32));
+        getWindow().setStatusBarColor(Aurora.enabled(this)?Aurora.BLACK:Color.rgb(29, 28, 32));
         getWindow().setNavigationBarColor(Color.BLACK);
         FrameLayout root = new FrameLayout(this);
         setContentView(root);
@@ -75,7 +76,7 @@ public final class PcConfiguratorActivity extends ComponentActivity {
         });
         for (int i = 0; i < STOCK_WORKERS; i++) workers.add(new StockWorker(root));
         ui = makeWeb();
-        ui.setBackgroundColor(Color.rgb(248, 249, 251));
+        ui.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:Color.rgb(248, 249, 251));
         ui.addJavascriptInterface(new Bridge(), "PcApp");
         root.addView(ui, new FrameLayout.LayoutParams(-1, -1));
         ui.loadUrl("file:///android_asset/pc.html");

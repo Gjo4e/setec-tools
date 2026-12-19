@@ -63,6 +63,7 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
     private ActivityResultLauncher<String> permission;
 
     @Override public void onCreate(Bundle state) {
+        Aurora.prepare(this);
         super.onCreate(state);smart=getIntent().getBooleanExtra("smart_scan",false);
         getWindow().setStatusBarColor(Color.BLACK);
         // In the List tab scanning must start only after the user taps Scan.
@@ -81,7 +82,7 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
         GradientDrawable border=new GradientDrawable();
         border.setColor(Color.TRANSPARENT);
         border.setCornerRadius(dp(14));
-        border.setStroke(dp(3),0xFF28B4FF);
+        border.setStroke(dp(3),Aurora.enabled(this)?Aurora.MINT:0xFF28B4FF);
         guide.setBackground(border);
         FrameLayout.LayoutParams gp=new FrameLayout.LayoutParams(dp(230),dp(230),Gravity.CENTER);
         root.addView(guide,gp);
@@ -89,12 +90,12 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
         hint.setText("Скенирај баркод · EAN / UPC / Data Matrix");
         hint.setTextColor(Color.WHITE);hint.setTextSize(18);
         hint.setGravity(Gravity.CENTER);hint.setPadding(dp(20),dp(20),dp(20),dp(20));
-        hint.setBackgroundColor(0xDD0B1C2E);
+        hint.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:0xDD0B1C2E);
         root.addView(hint,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         LinearLayout bottom=new LinearLayout(this);
         bottom.setOrientation(LinearLayout.VERTICAL);
         bottom.setPadding(dp(16),dp(14),dp(16),dp(18));
-        bottom.setBackgroundColor(0xF00B1C2E);
+        bottom.setBackgroundColor(Aurora.enabled(this)?Aurora.BLACK:0xF00B1C2E);
         root.addView(bottom,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         status=new TextView(this);
         status.setText("Барам баркод…");
@@ -127,7 +128,7 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
     }
     private Button button(String label,int color) {
         Button b=new Button(this);b.setText(label);b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);b.setBackgroundTintList(ColorStateList.valueOf(color));return b;
+        b.setTextColor(Color.WHITE);b.setBackgroundTintList(ColorStateList.valueOf(color)); Aurora.button(b,color);return b;
     }
     private void startCamera() {
         ListenableFuture<ProcessCameraProvider> future=ProcessCameraProvider.getInstance(this);
@@ -202,7 +203,7 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
                                 if(!candidate.isEmpty()&&(!automatic||candidate.equals(previousText))){
                                     finished=true;
                                     Intent data=new Intent().putExtra(!sku.isEmpty()?ScannerActivity.EXTRA_SKU:ScannerActivity.EXTRA_MODEL,candidate);
-                                    new AlertDialog.Builder(this).setTitle("Потврди препознаен текст").setMessage(candidate).setNegativeButton("Повторно",(d,which)->{finished=false;previousText="";barcodeFrames=0;}).setPositiveButton("Пребарај",(d,which)->{setResult(Activity.RESULT_OK,data);finish();}).setOnCancelListener(d->{finished=false;previousText="";}).show();
+                                    Aurora.dialog(this).setTitle("Потврди препознаен текст").setMessage(candidate).setNegativeButton("Повторно",(d,which)->{finished=false;previousText="";barcodeFrames=0;}).setPositiveButton("Пребарај",(d,which)->{setResult(Activity.RESULT_OK,data);finish();}).setOnCancelListener(d->{finished=false;previousText="";}).show();
                                 }
                                 previousText=candidate;
                                 if(!finished&&candidate.isEmpty()&&(barcodeFrames>=5||!automatic)&&!pendingBarcode.isEmpty()){finished=true;completeScan(pendingBarcode);}
@@ -243,7 +244,7 @@ public final class DataMatrixScannerActivity extends ComponentActivity {
         String shown=payload.isEmpty()?"Кодот не е прочитан. Внеси ја шифрата од етикетата.":
             "Прочитан Data Matrix:\n"+(payload.length()>180?payload.substring(0,180)+"…":payload)+
             "\n\nПотврди ја Setec шифрата пред пребарување.";
-        new AlertDialog.Builder(this).setTitle("Пребарај на Setec")
+        Aurora.dialog(this).setTitle("Пребарај на Setec")
             .setMessage(shown).setView(sku)
             .setNegativeButton("Повторно скенирај",(d,w)->{
                 finished=false;lastPayload="";

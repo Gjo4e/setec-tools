@@ -96,7 +96,7 @@ body:not(.dark) .budgetdock{background:#fff;color:#173653;border-color:#c5d9ef;b
 body:not(.dark) .budgetdock small{color:#49627d}
 body:not(.dark) .budgetdock strong,body:not(.dark) .total strong{color:#125fa8}
 body:not(.dark) .btn{background:#1267b8}
-</style></head><body><script>try{if(localStorage.getItem('setec_theme')==='dark')document.body.classList.add('dark')}catch(e){}</script>
+</style><link rel="stylesheet" href="aurora.css"></head><body><script>try{const mode=localStorage.getItem('setec_theme');if(['dark','aurora'].includes(mode))document.body.classList.add('dark');if(mode==='aurora')document.body.classList.add('aurora')}catch(e){}</script>
 <header class="header"><div class="headrow"><button class="back" onclick="PcApp.close()">‹ Назад</button><div><div class="headname"><b>SETEC</b> · PC Studio</div><div class="sub">Конфигуратор на компоненти · каталог од Setec.mk</div></div></div></header>
 <main>
 <section id="home">
